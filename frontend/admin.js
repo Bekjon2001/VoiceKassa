@@ -70,6 +70,7 @@ const STAFF_ROLE_VIEWS = {
 
 // ---------- Holat ----------
 let ownerToken = "";
+let tableRefreshTimer = null;
 let activeBusinessId = "";
 let activeRole = "restaurant-admin";
 let superAdminBusinesses = [];
@@ -208,6 +209,7 @@ function configureRoleNavigation() {
 }
 
 async function enterWorkspace(session) {
+  if (tableRefreshTimer) clearInterval(tableRefreshTimer);
   activeRole = session.role || "restaurant-admin";
   ownerToken = session.token || "";
   activeBusinessId = activeRole === "super-admin" ? "" : String(session.businessId || "");
@@ -340,6 +342,7 @@ async function loadWorkspaceData() {
     loadTodayStats();
   } else if (activeRole === "waiter") {
     await loadTablesFromApi();
+    tableRefreshTimer = setInterval(loadTablesFromApi, 30000);
   } else if (activeRole === "cashier") {
     loadTodayStats();
   }
@@ -773,7 +776,7 @@ function renderTables() {
       </div></td>
       <td><strong>${esc(String(table.capacity || 0))}</strong> <span class="muted">kishilik</span></td>
       <td><span class="pill ${cls}">${label}</span></td>
-      <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost btn-sm" type="button">Ko‘rish →</button></td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost btn-sm" type="button">Ko‘rish →</button>${activeRole === "waiter" && table.status === 3 ? `<button class="btn btn-success btn-sm" type="button" data-action="table-clean" data-table-id="${table.id}">Tozaladi</button>` : ""}</td>
     </tr>`;
   }).join("");
 
@@ -784,6 +787,33 @@ function renderTables() {
       if (table) selectTable(table);
     });
   });
+
+  document.querySelectorAll("#table-items button[data-action='table-clean']").forEach(btn => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      cleanTable(Number(btn.dataset.tableId));
+    });
+  });
+}
+
+async function cleanTable(tableId) {
+  if (!requireOwner()) return;
+  const btn = $(`button[data-action="table-clean"][data-table-id="${tableId}"]`);
+  if (btn) btn.disabled = true;
+  try {
+    await api(`/Business/tables/${encodeURIComponent(tableId)}/status`, {
+      method: "PUT",
+      headers: { "X-Owner-Token": ownerToken },
+      body: JSON.stringify({ status: 0 }),
+    });
+    await loadTablesFromApi();
+    flash("Stol bo'shatildi (tozalandi).");
+  } catch (error) {
+    flash("Stolni bo'shatib bo'lmadi: " + error.message, true);
+  } finally {
+    const b = $(`button[data-action="table-clean"][data-table-id="${tableId}"]`);
+    if (b) b.disabled = false;
+  }
 }
 
 function findTableById(id) {
@@ -1151,7 +1181,7 @@ $("table-status-save").addEventListener("click", async () => {
   const saveBtn = $("table-status-save");
   if (saveBtn) saveBtn.disabled = true;
   try {
-    await api(`/Business/UpdateTableStatus/tables/${person.id}/status`, {
+    await api(`/Business/tables/${person.id}/status`, {
       method: "PUT",
       headers: { "X-Owner-Token": ownerToken },
       body: JSON.stringify({ status: newStatus }),

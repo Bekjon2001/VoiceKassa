@@ -211,7 +211,9 @@ public class BusinessService
         var staffOwner = await _repo.GetOwnerByBusinessIdAsync(businessId, ct);
         if (staffOwner is null || staffOwner.SubscriptionEndsAt <= DateTime.UtcNow)
             return (false, "Restoran obunasi faol emas.", null);
-        return (true, null, null);
+        // Menejer uchun ham biznes egasini qaytaramiz: Owner hech qachon null bo'lmasin
+        // (Success == true bo'lganda Owner obyekti ishlatilishi xavfsiz bo'lsin).
+        return (true, null, staffOwner);
     }
 
     public async Task<(bool Success, string? Error)> AuthorizeBusinessStaffAsync(

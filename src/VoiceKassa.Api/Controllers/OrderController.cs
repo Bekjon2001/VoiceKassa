@@ -62,6 +62,7 @@ public class OrderController : ApiControllerBase
     /// X-Table-Token (mijoz — o'z stoli) YOKI X-Owner-Token (admin/oshxona).
     /// </summary>
     [HttpPost("{orderId:long}/close")]
+    [AllowAnonymous]
     [SuperAdminReadOnly]
     public async Task<IActionResult> Close(long orderId, [FromBody] CloseOrderRequest request, CancellationToken ct)
     {
@@ -159,6 +160,7 @@ public class OrderController : ApiControllerBase
     /// YOKI X-Owner-Token (oshxona). Body ixtiyoriy: { "reason": "..." }.
     /// </summary>
     [HttpPost("{orderId:long}/cancel")]
+    [AllowAnonymous]
     [SuperAdminReadOnly]
     public async Task<IActionResult> Cancel(long orderId, [FromBody] CancelOrderRequest? request, CancellationToken ct)
     {

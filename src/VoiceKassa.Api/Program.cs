@@ -150,10 +150,19 @@ app.UseExceptionHandler(errorApp =>
         var exception = exHandlerPathFeature?.Error;
         var problem = new Microsoft.AspNetCore.Mvc.ProblemDetails
         {
+            Type = "https://voicekassa.uz/problems/server-error",
             Title = exception is not null ? exception.Message : "Xato yuz berdi.",
             Status = StatusCodes.Status500InternalServerError,
             Instance = ctx.Request.Path,
+            Detail = exception is not null
+                ? (builder.Environment.IsDevelopment()
+                    ? $"{exception.Message}\n{exception.StackTrace}"
+                    : exception.Message)
+                : null,
         };
+        if (exception is not null && exception.InnerException is not null)
+            problem.Extensions["innerException"] = exception.InnerException.Message;
+        problem.Extensions["traceId"] = ctx.TraceIdentifier;
         ctx.Response.StatusCode = problem.Status.Value;
         ctx.Response.ContentType = "application/problem+json";
         await ctx.Response.WriteAsJsonAsync(problem);

@@ -94,14 +94,29 @@ public class BusinessRepository : IBusinessRepository
 
     public async Task<bool> UpdateOwnerActiveAsync(long ownerId, bool isActive, CancellationToken ct = default)
     {
-        var owner = await _db.RestaurantOwners.FindAsync(new object[] { ownerId }, ct);
-        if (owner is null) return false;
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            var owner = await _db.RestaurantOwners.FindAsync(new object[] { ownerId }, ct);
+            if (owner is null)
+            {
+                await tx.RollbackAsync(ct);
+                return false;
+            }
 
-        owner.IsActive = isActive;
-        if (!isActive)
-            owner.AccessToken = AccessTokens.New();
-        await _db.SaveChangesAsync(ct);
-        return true;
+            owner.IsActive = isActive;
+            if (!isActive)
+                owner.AccessToken = AccessTokens.New();
+
+            await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return true;
+        }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
     }
 
     public async Task<Business> CreateBusinessAsync(Business business, CancellationToken ct = default)
@@ -132,19 +147,33 @@ public class BusinessRepository : IBusinessRepository
 
     public async Task<bool> SetBusinessActiveAsync(long businessId, bool isActive, CancellationToken ct = default)
     {
-        var business = await _db.Businesses.FirstOrDefaultAsync(b => b.Id == businessId, ct);
-        if (business is null) return false;
-
-        business.IsActive = isActive;
-        if (!isActive)
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        try
         {
-            var owner = await _db.RestaurantOwners.FirstOrDefaultAsync(o => o.BusinessId == businessId, ct);
-            if (owner is not null)
-                owner.AccessToken = AccessTokens.New();
-        }
+            var business = await _db.Businesses.FirstOrDefaultAsync(b => b.Id == businessId, ct);
+            if (business is null)
+            {
+                await tx.RollbackAsync(ct);
+                return false;
+            }
 
-        await _db.SaveChangesAsync(ct);
-        return true;
+            business.IsActive = isActive;
+            if (!isActive)
+            {
+                var owner = await _db.RestaurantOwners.FirstOrDefaultAsync(o => o.BusinessId == businessId, ct);
+                if (owner is not null)
+                    owner.AccessToken = AccessTokens.New();
+            }
+
+            await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return true;
+        }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
     }
 
     public async Task<Staff> CreateStaffAsync(Staff staff, CancellationToken ct = default)
@@ -213,36 +242,65 @@ public class BusinessRepository : IBusinessRepository
 
     public async Task<Staff?> UpdateStaffSalaryAsync(long staffId, decimal newSalary, string? reason, CancellationToken ct = default)
     {
-        var staff = await _db.StaffMembers
-            .Include(s => s.SalaryHistory)
-            .FirstOrDefaultAsync(s => s.Id == staffId, ct);
-        if (staff is null) return null;
-
-        var oldSalary = staff.MonthlySalary;
-        staff.MonthlySalary = newSalary;
-        staff.SalaryHistory.Add(new SalaryHistory
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        try
         {
-            StaffId = staff.Id,
-            ChangedAt = DateTime.UtcNow,
-            OldSalary = oldSalary,
-            NewSalary = newSalary,
-            Reason = reason,
-        });
-        await _db.SaveChangesAsync(ct);
-        return staff;
+            var staff = await _db.StaffMembers
+                .Include(s => s.SalaryHistory)
+                .FirstOrDefaultAsync(s => s.Id == staffId, ct);
+            if (staff is null)
+            {
+                await tx.RollbackAsync(ct);
+                return null;
+            }
+
+            var oldSalary = staff.MonthlySalary;
+            staff.MonthlySalary = newSalary;
+            staff.SalaryHistory.Add(new SalaryHistory
+            {
+                StaffId = staff.Id,
+                ChangedAt = DateTime.UtcNow,
+                OldSalary = oldSalary,
+                NewSalary = newSalary,
+                Reason = reason,
+            });
+            await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return staff;
+        }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
     }
 
     public async Task<Staff?> UpdateStaffActiveAsync(long staffId, bool isActive, DateTime? firedAt, CancellationToken ct = default)
     {
-        var staff = await _db.StaffMembers.FindAsync(new object[] { staffId }, ct);
-        if (staff is null) return null;
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            var staff = await _db.StaffMembers.FindAsync(new object[] { staffId }, ct);
+            if (staff is null)
+            {
+                await tx.RollbackAsync(ct);
+                return null;
+            }
 
-        staff.IsActive = isActive;
-        // Faollashtirishda FiredAt tozalanadi, bo'shatishda hozirgi vaqt yoziladi.
-        staff.FiredAt = isActive ? null : (firedAt ?? DateTime.UtcNow);
-        if (!isActive) staff.AccessToken = AccessTokens.New();
-        await _db.SaveChangesAsync(ct);
-        return staff;
+            staff.IsActive = isActive;
+            // Faollashtirishda FiredAt tozalanadi, bo'shatishda hozirgi vaqt yoziladi.
+            staff.FiredAt = isActive ? null : (firedAt ?? DateTime.UtcNow);
+            if (!isActive) staff.AccessToken = AccessTokens.New();
+
+            await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return staff;
+        }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
     }
 
     public async Task<Category> CreateCategoryAsync(Category category, CancellationToken ct = default)

@@ -45,6 +45,8 @@ button{font-family:inherit}
 .btn-danger{background:var(--red-soft);border-color:#f0c4bf;color:var(--red)}
 .btn-danger:hover{background:var(--red);border-color:var(--red);color:#fff}
 .btn-ghost{background:#fff;border-color:var(--line);color:var(--ink)}
+.btn-success{background:var(--green);border-color:var(--green);color:#fff}
+.btn-success:hover{background:var(--green-dark);border-color:var(--green-dark);color:#fff}
 .btn-ghost:hover{border-color:var(--green);color:var(--green)}
 .btn-sm{padding:7px 12px;font-size:13px;border-radius:10px}
 .btn-block{width:100%}
