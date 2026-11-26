@@ -29,6 +29,9 @@ Thumbs.db
 # Logs
 *.log
 
+# Lokal muhit o'zgaruvchilari va maxfiy qiymatlar
+.env
+
 # Vaqtinchalik tekshiruv/chiqish fayllari (ildizdagi _ bilan boshlanuvchilar)
 _*.txt
 _*.log

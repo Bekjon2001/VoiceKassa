@@ -1,0 +1,12 @@
+# Yig'ish chiqindilari Docker image ichiga kirmasin.
+**/bin
+**/obj
+
+# Git va IDE sozlamalari kerak emas.
+.git
+.vs
+.idea
+.vscode
+
+# Maxfiy lokal sozlamalar image'ga ko'chmasin.
+.env
