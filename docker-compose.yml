@@ -1,40 +1,21 @@
-# Uch servis bir ichki Docker tarmog'ida o'zaro bog'lanadi.
+# Ikki servis: API va Cloudflare Tunnel.
+# Baza Docker ichida emas: Ubuntu (WSL) dagi PostgreSQL ishlatiladi (host.docker.internal:5433).
 services:
-  db:
-    image: postgres:18
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:? .env faylida POSTGRES_DB kiriting}
-      POSTGRES_USER: ${POSTGRES_USER:? .env faylida POSTGRES_USER kiriting}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:? .env faylida POSTGRES_PASSWORD kiriting}
-    volumes:
-      # PostgreSQL 18 ma'lumotlari nomli volume'da saqlanadi.
-      - postgres_data:/var/lib/postgresql
-      # Sxema faqat yangi, bo'sh bazani birinchi ishga tushirganda yaratiladi.
-      - ./db/init/01-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-
   api:
     build:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       ASPNETCORE_URLS: http://+:8080
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Default: ${ConnectionStrings__Default:? .env faylida ConnectionStrings__Default kiriting}
       Jwt__SigningKey: ${Jwt__SigningKey:? .env faylida Jwt__SigningKey kiriting}
       Gemini__ApiKey: ${Gemini__ApiKey:? .env faylida Gemini__ApiKey kiriting}
-      Gemini__Model: ${Gemini__Model:-gemini-3.6-flash}
+      Gemini__Model: ${Gemini__Model:-gemini-2.0-flash}
       Setup__Keys__FirstSuperAdminKey: ${Setup__Keys__FirstSuperAdminKey:? .env faylida Setup__Keys__FirstSuperAdminKey kiriting}
-    depends_on:
-      db:
-        condition: service_healthy
     ports:
       # API faqat shu kompyuterning o'zidan ochiladi.
       - "127.0.0.1:8080:8080"
@@ -52,7 +33,3 @@ services:
     depends_on:
       api:
         condition: service_healthy
-
-# Nomli volume konteyner qayta yaratilganda ham bazadagi ma'lumotlarni saqlaydi.
-volumes:
-  postgres_data:
