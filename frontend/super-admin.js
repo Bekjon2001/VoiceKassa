@@ -280,6 +280,11 @@ $("restaurant-create-form").addEventListener("submit", async event => {
   setMsg(message, "Saqlanmoqda...");
   try {
     const elements = event.target.elements;
+    const subscriptionError = validateSubscriptionEnd(elements.paymentPaidAt.value, elements.subscriptionMonths.value);
+    if (subscriptionError) {
+      setMsg(message, subscriptionError, "err");
+      return;
+    }
     await postJson("/api/super-admin/restaurants", {
       restaurantName: elements.restaurantName.value.trim(),
       ownerFullName: elements.ownerFullName.value.trim(),
@@ -307,6 +312,11 @@ $("market-create-form").addEventListener("submit", async event => {
   setMsg(message, "Saqlanmoqda...");
   try {
     const elements = event.target.elements;
+    const subscriptionError = validateSubscriptionEnd(elements.paymentPaidAt.value, elements.subscriptionMonths.value);
+    if (subscriptionError) {
+      setMsg(message, subscriptionError, "err");
+      return;
+    }
     await postJson("/api/super-admin/markets", {
       marketName: elements.marketName.value.trim(),
       ownerFullName: elements.ownerFullName.value.trim(),
@@ -632,6 +642,7 @@ async function selectRestaurant(restaurant, row) {
     $("restaurant-owner-amount").value = owner.subscriptionAmount ?? 0;
     $("restaurant-owner-paid-at").value = toLocalDateTime(owner.paymentPaidAt);
     $("restaurant-owner-months").value = owner.subscriptionMonths || 1;
+    $("restaurant-owner-ends-at").value = toDateInputValue(owner.subscriptionEndsAt);
     $("restaurant-owner-form").hidden = true;
     $("new-owner-login").value = owner.login || "";
     $("new-owner-password").value = "";
@@ -682,6 +693,7 @@ async function selectMarket(market, row) {
     $("market-owner-amount").value = owner.subscriptionAmount ?? 0;
     $("market-owner-paid-at").value = toLocalDateTime(owner.paymentPaidAt);
     $("market-owner-months").value = owner.subscriptionMonths || 1;
+    $("market-owner-ends-at").value = toDateInputValue(owner.subscriptionEndsAt);
     $("market-owner-form").hidden = true;
     $("new-market-login").value = owner.login || "";
     $("new-market-password").value = "";
@@ -782,6 +794,14 @@ function bindOwnerEditor(formId, fields, messageId, getBusiness, refreshSelectio
     if (!business) return;
 
     const message = $(messageId);
+    const subscriptionError = validateSubscriptionEnd(
+      $(fields.paidAt).value,
+      $(fields.months).value
+    );
+    if (subscriptionError) {
+      setMsg(message, subscriptionError, "err");
+      return;
+    }
     setMsg(message, "Saqlanmoqda...");
     try {
       const owner = await putJson(`/api/super-admin/businesses/${business.id}/owner`, {
@@ -1501,7 +1521,13 @@ async function handleAlwaysHeard(text) {
     if (aiMsgEl) setMsg(aiMsgEl, "Jarvis o‘chiq — pastki o‘ng burchakdagi ‘Jarvis’ tugmasini yoqing.", "");
     return;
   }
-  // Bir vaqtda bitta jarayon: AI band bo'lsa yangi eshitilgan gapni tashlab
+
+
+
+
+
+
+  // Bir vaqda bitta jarayon: AI band bo'lsa yangi eshitilgan gapni tashlab
   // yuboramiz — aks holda so'rovlar to'planib, panel "eshitmayapti" holatiga tushadi.
   if (jarvisBusy) {
     jarvisToast("Jarvis band — oldingi javob kelgach gapiring.", false);
@@ -1879,7 +1905,7 @@ async function aiAsk(question) {
   await askBackend(q);
 }
 
-// Backend AI javobi (foydalanuvchi xabari chatga allaqachon qo'shilgan bo'ladi).
+// Backend AI javobi (foydalanuvchi xabari chatga allaqon qo'shilgan bo'ladi).
 // Jarvis doimiy eshitish rejimida ham shu funksiya ishlatiladi (user xabari takrorlanmaydi).
 async function askBackend(q) {
   if (aiMsgEl) setMsg(aiMsgEl, "AI javob kutilmoqda...", "");
@@ -2158,62 +2184,85 @@ async function startAiRecognition(isRetry) {
   try { aiRecognition.start(); } catch { /* ignore */ }
 }
 
-function lockMicUi(listening) {
-  const mic = $("sa-ai-mic");
-  if (!mic) return;
-  mic.textContent = listening ? "🔴" : "🎤";
-  mic.classList.toggle("btn-primary", listening);
+// ---------- Yangi obuna shakllari uchun tugash sanasini hisoblash va bugungi kundan oldingi tugash sanasini bloklash ----------
+function todayForDateInput() {
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
 }
 
-// Brauzer mikrofonni qo'llab-quvvatlamasa — tugma o'chiriladi
-if (!canMic) {
-  const mic = $("sa-ai-mic");
-  if (mic) { mic.disabled = true; mic.title = "Brauzer mikrofonni qo‘llab-quvvatlamaydi"; }
+function todayForDateTimeInput() {
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-// Yuborish va Enter
-$("sa-ai-send").addEventListener("click", () => aiAsk($("sa-ai-input").value));
-$("sa-ai-input").addEventListener("keydown", event => {
-  if (event.key === "Enter") { event.preventDefault(); aiAsk($("sa-ai-input").value); }
-});
-// ---------- Login/parolni tiklash (supermarket qayta yaratmasdan) ----------
-$("market-show-reset-form").addEventListener("click", () => {
-  const form = $("market-reset-credentials-form");
-  form.hidden = !form.hidden;
-  if (!form.hidden) $("new-market-login").focus();
-});
+function addMonthsToDate(value, months) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const end = new Date(date);
+  end.setMonth(end.getMonth() + Number(months || 0));
+  if (Number.isNaN(end.getTime())) return null;
+  return end;
+}
 
-$("market-reset-cancel").addEventListener("click", () => {
-  $("market-reset-credentials-form").hidden = true;
-  setMsg($("market-reset-message"), "");
-});
+function toDateInputValue(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
 
-$("market-reset-credentials-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  if (!selectedMarket) return;
-  const message = $("market-reset-message");
-  const newLogin = $("new-market-login").value.trim();
-  const newPassword = $("new-market-password").value;
-  if (!newLogin && !newPassword) {
-    setMsg(message, "Yangi login yoki parol kiritilishi kerak.", "err");
-    return;
+function setupSubscriptionEndFields(scopeId, paymentName, monthsName, endId) {
+  const scope = $(scopeId);
+  if (!scope) return;
+  const payment = scope.querySelector(`[name="${paymentName}"]`);
+  if (!payment) return;
+  const end = $(endId);
+  const months = scope.querySelector(`[name="${monthsName}"]`);
+  payment.min = todayForDateTimeInput();
+
+  const update = () => {
+    const endDate = addMonthsToDate(payment.value, months ? months.value : 1);
+    if (end) end.value = endDate ? toDateInputValue(endDate) : "";
+  };
+  payment.addEventListener("change", update);
+  payment.addEventListener("input", update);
+  if (months) {
+    months.addEventListener("change", update);
+    months.addEventListener("input", update);
   }
-  setMsg(message, "Saqlanmoqda...");
-  try {
-    const updated = await putJson("/api/super-admin/owners/credentials", {
-      businessId: Number(selectedMarket.id),
-      newLogin: newLogin || null,
-      newPassword: newPassword || null,
-    });
-    selectedMarket._owner = updated;
-    $("new-market-password").value = "";
-    setMsg(message, "Saqlandi. Endi egaga yangi login/parolni bering.", "ok");
-    flash("Login/parol tiklandi.");
-    renderMarketRows();
-    updateMarketStats();
-    const selectedRow = document.querySelector("#market-list .row-selected");
-    if (selectedRow) selectMarket(selectedMarket, selectedRow);
-  } catch (error) {
-    setMsg(message, error.message, "err");
-  }
-});
+  update();
+}
+
+function setupOwnerSubscriptionEndFields(paymentId, monthsId, endId) {
+  const payment = $(paymentId);
+  const months = $(monthsId);
+  const end = $(endId);
+  if (!payment || !months || !end) return;
+  payment.min = todayForDateTimeInput();
+  const update = () => {
+    const endDate = addMonthsToDate(payment.value, months.value);
+    end.value = endDate ? toDateInputValue(endDate) : "";
+  };
+  payment.addEventListener("change", update);
+  payment.addEventListener("input", update);
+  months.addEventListener("change", update);
+  months.addEventListener("input", update);
+}
+
+// Yangi restoran va supermarket yaratishda hisoblangan tugash sanasi bugun yoki undan keyin ekanini tekshirish.
+function validateSubscriptionEnd(paymentValue, monthsValue) {
+  const endDate = addMonthsToDate(paymentValue, monthsValue);
+  if (!endDate) return "To‘lov sanasi va obuna muddatini tekshiring.";
+  const today = new Date();
+  today.setHours(0, 0, 0);
+  if (endDate < today) return "Tugash sanasi bugungi kundan kichik bo‘lishi mumkin emas.";
+  return "";
+}
+setupSubscriptionEndFields("restaurant-create-form", "paymentPaidAt", "subscriptionMonths", "restaurant-subscription-ends-at");
+setupSubscriptionEndFields("market-create-form", "paymentPaidAt", "subscriptionMonths", "market-subscription-ends-at");
+setupOwnerSubscriptionEndFields("restaurant-owner-paid-at", "restaurant-owner-months", "restaurant-owner-ends-at");
+setupOwnerSubscriptionEndFields("market-owner-paid-at", "market-owner-months", "market-owner-ends-at");
