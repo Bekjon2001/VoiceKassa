@@ -408,15 +408,10 @@ async function loadStaffFromApi() {
 async function loadTodayStats() {
   const salesEl = $("sales-today");
   const noteEl = $("orders-today-note");
-  const now = new Date();
-  const fromDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const toDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   salesEl.textContent = "...";
   try {
     const summary = await api(
-      `/Query/GetSummary/summary?businessId=${encodeURIComponent(activeBusinessId)}`
-      + `&fromDate=${encodeURIComponent(fromDate.toISOString())}`
-      + `&toDate=${encodeURIComponent(toDate.toISOString())}`);
+      `/Query/GetSummary/summary?businessId=${encodeURIComponent(activeBusinessId)}`);
     salesEl.textContent = fmtSum(summary.totalAmount) + " so‘m";
     noteEl.textContent = "buyurtmalar: " + (summary.orderCount ?? 0);
   } catch {
@@ -481,7 +476,7 @@ function renderKitchenOrders() {
     const [label, cls] = kitchenPill(order.status);
     const table = order.tableName || (order.tableId ? `Stol ${order.tableId}` : "—");
     const itemRows = (order.items || []).map(i =>
-      `<tr><td class="cell-name">${esc(i.productNameSpoken)}</td><td class="cell-qty">${i.quantity}</td><td class="cell-sum">${fmtSum(i.lineTotal)} so'm</td><td class="cell-act">${canManageKitchen ? `<button class="btn btn-ghost btn-sm" type="button" data-kitchen-remove-item="${i.id}" data-kitchen-order="${order.id}" title="Bu taomni buyurtmadan o'chirish">✕</button>` : ""}</td></tr>`
+      `<tr><td class="cell-name">${esc(i.productNameSpoken)}</td><td class="cell-qty">${i.quantity}</td><td class="cell-sum">${fmtSum(i.unitPrice)} so'm</td><td class="cell-sum">${fmtSum(i.lineTotal)} so'm</td><td class="cell-act">${canManageKitchen ? `<button class="btn btn-ghost btn-sm" type="button" data-kitchen-remove-item="${i.id}" data-kitchen-order="${order.id}" title="Bu taomni buyurtmadan o'chirish">✕</button>` : ""}</td></tr>`
     ).join("");
     const canStart = canManageKitchen && Number(order.status) === 0;
     const canReady = canManageKitchen && Number(order.status) === 1;
@@ -491,9 +486,9 @@ function renderKitchenOrders() {
         <strong>${esc(table)} — buyurtma №${order.id}</strong>
         <small class="muted">${fmtOrderTime(order.createdAt)} · <span class="pill ${cls}">${label}</span></small>
         <table class="order-items-table">
-          <thead><tr><th>Nomi</th><th>Soni</th><th>Sumasi</th><th></th></tr></thead>
+          <thead><tr><th>Nomi</th><th>Soni</th><th>Narxi</th><th>Sumasi</th><th></th></tr></thead>
           <tbody>${itemRows}</tbody>
-          <tfoot><tr><td colspan="2">Jami</td><td colspan="2">${fmtSum(order.totalAmount)} so'm</td></tr></tfoot>
+          <tfoot><tr><td colspan="3">Jami</td><td>${fmtSum(order.totalAmount)} so'm</td><td></td></tr></tfoot>
         </table>
       </div>
       <span class="item-end">

@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\VoiceKassa.Api\VoiceKassa.Api.csproj" />
     <ProjectReference Include="..\..\src\VoiceKassa.Application\VoiceKassa.Application.csproj" />
   </ItemGroup>
 

@@ -73,8 +73,17 @@ public class OrderController : ApiControllerBase
         if (!allowed) return authError!;
         if (IsCashierRole && order.Status != VoiceKassa.Domain.Enums.OrderStatus.Ready)
             return Conflict(new { error = "Kassir faqat tayyor buyurtmani yopishi mumkin." });
+        if (IsCashierRole && request.PaymentType is not (
+                VoiceKassa.Domain.Enums.PaymentType.Cash or
+                VoiceKassa.Domain.Enums.PaymentType.Card or
+                VoiceKassa.Domain.Enums.PaymentType.Online))
+            return BadRequest(new { error = "To'lov turini tanlang." });
 
-        var (success, error, result) = await _orderService.CloseOrderAsync(orderId, request, ct);
+        var (success, error, result) = await _orderService.CloseOrderAsync(
+            orderId,
+            request,
+            ct,
+            IsCashierRole ? VoiceKassa.Domain.Enums.OrderStatus.Ready : null);
         return success ? Ok(result) : BadRequest(new { error });
     }
 
@@ -99,7 +108,7 @@ public class OrderController : ApiControllerBase
         if (!access.Success) return Unauthorized(new { error = access.Error ?? "Ruxsat yo'q." });
 
         var orders = await _orderService.GetOpenOrdersAsync(businessId, ct);
-        if (IsWaiterRole)
+        if (IsCashierRole || IsWaiterRole)
             orders = orders.Where(o => o.Status == VoiceKassa.Domain.Enums.OrderStatus.Ready).ToList();
         return Ok(orders);
     }
@@ -207,6 +216,8 @@ public class OrderController : ApiControllerBase
             order, ct, StaffRole.Cashier, StaffRole.Waiter, StaffRole.Cook);
         if (!allowed) return authError!;
         if (IsWaiterRole && order.Status != VoiceKassa.Domain.Enums.OrderStatus.Ready)
+            return Forbid();
+        if (IsCashierRole && order.Status != VoiceKassa.Domain.Enums.OrderStatus.Ready)
             return Forbid();
 
         return Ok(order);

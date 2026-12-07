@@ -190,4 +190,28 @@ public class StaffRoleTests
         Assert.NotNull(result);
         Assert.Equal(OrderStatus.Ready, result.Status);
     }
+
+    [Fact]
+    public async Task CloseOrderAsync_RequiresReadyStatusWhenRequestedByCashier()
+    {
+        var repository = new Mock<IOrderRepository>();
+        repository.Setup(repo => repo.CloseAtomicallyAsync(
+                44, PaymentType.Card, It.IsAny<CancellationToken>(), OrderStatus.Ready))
+            .ReturnsAsync((false, "Buyurtma tayyor emas.", (Order?)null));
+        var service = new OrderService(
+            repository.Object,
+            Mock.Of<IBusinessRepository>(),
+            Mock.Of<IReservationRepository>(),
+            Mock.Of<IAiExtractionService>(),
+            NullLogger<OrderService>.Instance);
+
+        var result = await service.CloseOrderAsync(
+            44,
+            new CloseOrderRequest { PaymentType = PaymentType.Card },
+            requiredStatus: OrderStatus.Ready);
+
+        Assert.False(result.Success);
+        repository.Verify(repo => repo.CloseAtomicallyAsync(
+            44, PaymentType.Card, It.IsAny<CancellationToken>(), OrderStatus.Ready), Times.Once);
+    }
 }

@@ -186,9 +186,13 @@ public class OrderService
 
     /// <summary>Mijoz/kassir: buyurtmani yopadi. Bron yopiladi, token esa o'z chekini ko'rish uchun saqlanadi.</summary>
     public async Task<(bool Success, string? Error, OrderResponse? Order)> CloseOrderAsync(
-        long orderId, CloseOrderRequest request, CancellationToken ct = default)
+        long orderId,
+        CloseOrderRequest request,
+        CancellationToken ct = default,
+        OrderStatus? requiredStatus = null)
     {
-        var (success, error, order) = await _orderRepo.CloseAtomicallyAsync(orderId, request.PaymentType, ct);
+        var (success, error, order) = await _orderRepo.CloseAtomicallyAsync(
+            orderId, request.PaymentType, ct, requiredStatus);
         // Hisob yopiladi; sessiya kaliti faqat shu bronning chekini o'qish uchun saqlanadi.
         if (success && order?.ReservationId is long reservationId)
             await CloseReservationQuietlyAsync(reservationId, ct);
@@ -311,7 +315,9 @@ public class OrderService
         Items = o.Items.Select(i => new OrderItemResponse
         {
             Id = i.Id, ProductId = i.ProductId, ProductNameSpoken = i.ProductNameSpoken,
-            Quantity = i.Quantity, Unit = i.Unit, LineTotal = i.LineTotal,
+            Quantity = i.Quantity, Unit = i.Unit,
+            UnitPrice = i.Quantity > 0 ? i.LineTotal / i.Quantity : 0,
+            LineTotal = i.LineTotal,
         }).ToList(),
     };
 }

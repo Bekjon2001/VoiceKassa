@@ -19,6 +19,7 @@ public interface IOrderRepository
     /// <summary>ID bo'yicha mahsulot (menyudan tanlangan itemlar uchun).</summary>
     Task<Product?> GetProductByIdAsync(long productId, CancellationToken ct = default);
 
+    /// <summary>Savdolarni buyurtma yopilgan vaqt bo'yicha UTC oraliqda oladi.</summary>
     Task<List<Order>> GetByBusinessAndRangeAsync(
         long businessId, DateTime fromUtc, DateTime toUtc, CancellationToken ct = default);
 
@@ -43,7 +44,10 @@ public interface IOrderRepository
 
     /// <summary>Faol buyurtmani yopadi; ombor va stol holati bitta tranzaksiyada yangilanadi.</summary>
     Task<(bool Success, string? Error, Order? Order)> CloseAtomicallyAsync(
-        long orderId, PaymentType paymentType, CancellationToken ct = default);
+        long orderId,
+        PaymentType paymentType,
+        CancellationToken ct = default,
+        OrderStatus? requiredStatus = null);
 
     /// <summary>Oshxona: butun ochiq buyurtmani bekor qiladi (Cancelled), omborni
     /// qaytaradi va stolni bo'shatadi — hammasi bitta tranzaksiyada.</summary>

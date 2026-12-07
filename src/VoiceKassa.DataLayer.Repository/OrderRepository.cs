@@ -45,8 +45,8 @@ public class OrderRepository : IOrderRepository
         long businessId, DateTime fromUtc, DateTime toUtc, CancellationToken ct = default) =>
         _db.Orders
             .Include(o => o.Items)
-            .Where(o => o.BusinessId == businessId && o.CreatedAt >= fromUtc && o.CreatedAt < toUtc)
-            .OrderBy(o => o.CreatedAt)
+            .Where(o => o.BusinessId == businessId && o.ClosedAt >= fromUtc && o.ClosedAt < toUtc)
+            .OrderBy(o => o.ClosedAt)
             .ToListAsync(ct);
 
     public async Task<bool> UpdateOrderStatusAsync(
@@ -189,7 +189,10 @@ public class OrderRepository : IOrderRepository
     /// qayta yopilmaydi (ikki marta pul qabul qilinmasligi uchun).
     /// </summary>
     public async Task<(bool Success, string? Error, Order? Order)> CloseAtomicallyAsync(
-        long orderId, PaymentType paymentType, CancellationToken ct = default)
+        long orderId,
+        PaymentType paymentType,
+        CancellationToken ct = default,
+        OrderStatus? requiredStatus = null)
     {
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         try
@@ -208,6 +211,11 @@ public class OrderRepository : IOrderRepository
             {
                 await tx.RollbackAsync(ct);
                 return (false, "Buyurtma allaqachon yopilgan.", null);
+            }
+            if (requiredStatus.HasValue && order.Status != requiredStatus.Value)
+            {
+                await tx.RollbackAsync(ct);
+                return (false, "Buyurtma kassir tomonidan faqat tayyor holatda yopilishi mumkin.", null);
             }
 
             order.Status = OrderStatus.Completed;

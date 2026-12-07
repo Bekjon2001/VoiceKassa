@@ -79,6 +79,7 @@ public class OrderItemResponse
     public string ProductNameSpoken { get; set; } = string.Empty;
     public decimal Quantity { get; set; }
     public string Unit { get; set; } = string.Empty;
+    public decimal UnitPrice { get; set; }
     public decimal LineTotal { get; set; }
 }
 

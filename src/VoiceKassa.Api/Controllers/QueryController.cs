@@ -179,11 +179,14 @@ public class QueryController : ApiControllerBase
     {
         var accessError = EnsureBusinessReadAccess(businessId, VoiceKassa.Domain.Enums.StaffRole.Cashier);
         if (accessError is not null) return accessError;
+        if (IsCashierRole && (fromDate.HasValue || toDate.HasValue))
+            return Forbid();
+
         // Sana berilmasa — bugungi kun O'zbekiston vaqti (UTC+5) bo'yicha olinadi,
         // shunda "bugungi savdo" mahalliy yarim tunda almashadi.
         var (todayFromUtc, todayToUtc) = LocalClock.TodayRangeUtc();
-        var fromUtc = fromDate?.ToUniversalTime() ?? todayFromUtc;
-        var toUtc = toDate?.ToUniversalTime() ?? todayToUtc;
+        var fromUtc = IsCashierRole ? todayFromUtc : fromDate?.ToUniversalTime() ?? todayFromUtc;
+        var toUtc = IsCashierRole ? todayToUtc : toDate?.ToUniversalTime() ?? todayToUtc;
 
         var summary = await _queryService.GetSummaryAsync(businessId, fromUtc, toUtc, ct);
         return Ok(summary);
