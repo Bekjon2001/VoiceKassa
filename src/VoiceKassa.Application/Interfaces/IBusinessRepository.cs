@@ -69,6 +69,7 @@ public interface IBusinessRepository
 
     Task<Product> CreateProductAsync(Product product, CancellationToken ct = default);
     Task<Product?> GetProductByIdAsync(long productId, CancellationToken ct = default);
+    Task<Product?> UpdateProductAsync(Product product, CancellationToken ct = default);
     Task<List<Product>> GetProductsByBusinessAsync(long businessId, CancellationToken ct = default);
     Task<List<Product>> GetLowStockProductsAsync(long businessId, CancellationToken ct = default);
     Task<bool> UpdateStockAsync(long productId, decimal newQuantity, CancellationToken ct = default);

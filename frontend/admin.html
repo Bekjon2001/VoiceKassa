@@ -9,7 +9,7 @@
     // Temani sahifa chizilishidan oldin qo'llash (miltillashishning oldini olish uchun)
     try { document.documentElement.dataset.theme = localStorage.getItem("vk_theme") === "dark" ? "dark" : "light"; } catch (e) {}
   </script>
-  <link rel="stylesheet" href="admin.css?v=20261207-1" />
+  <link rel="stylesheet" href="admin.css?v=20261207-2" />
 </head>
 <body class="app-bg">
 <main>
@@ -294,7 +294,7 @@
           <article class="card card--wide">
             <div class="detail-topbar">
               <button class="btn btn-ghost btn-sm" id="product-back-btn" type="button">← Orqaga qaytish</button>
-              <span class="step-label">YANGI MAHSULOT</span>
+              <span class="step-label" id="product-form-title">YANGI MAHSULOT</span>
             </div>
             <form id="product-form" class="panel-form" novalidate style="margin:0">
               <div class="form-grid">
@@ -303,11 +303,14 @@
                 <div class="field"><label for="product-kind">Turi</label>
                   <select class="ctl" id="product-kind"><option value="food">Ovqat</option><option value="drink">Ichimlik</option><option value="fruit">Meva</option><option value="dessert">Shirinlik</option></select>
                 </div>
-                <div class="field"><label for="product-image">Rasmi (ixtiyoriy)</label><input class="ctl" id="product-image" type="file" accept="image/*" /></div>
+                <div class="field"><label for="product-availability">Holati</label>
+                  <select class="ctl" id="product-availability"><option value="true">Mavjud</option><option value="false">Vaqtincha yo‘q</option></select>
+                </div>
+                <div class="field" id="product-image-field"><label for="product-image">Rasmi (ixtiyoriy)</label><input class="ctl" id="product-image" type="file" accept="image/*" /></div>
               </div>
-              <div class="field" style="max-width:280px"><label>Ko‘rinishi</label><div class="thumb-preview" id="product-preview"><span>Taom rasmi</span></div></div>
+              <div class="field" id="product-preview-field" style="max-width:280px"><label>Ko‘rinishi</label><div class="thumb-preview" id="product-preview"><span>Taom rasmi</span></div></div>
               <div style="display:flex;gap:10px;margin-top:12px">
-                <button class="btn btn-primary btn-sm" type="submit">＋ Saqlash</button>
+                <button class="btn btn-primary btn-sm" id="product-form-submit" type="submit">＋ Saqlash</button>
                 <button class="btn btn-ghost btn-sm" id="product-form-cancel" type="button">Bekor qilish</button>
               </div>
               <p class="form-message" id="product-form-message"></p>
@@ -522,6 +525,6 @@
   <span class="jarvis-toggle__knob" aria-hidden="true"></span>
   <span class="jarvis-toggle__label"><strong>Jarvis</strong><small>AI buyruqlar</small></span>
 </label>
-<script src="admin.js?v=20261207-1"></script>
+<script src="admin.js?v=20261207-2"></script>
 </body>
 </html>

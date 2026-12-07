@@ -520,6 +520,7 @@ public class BusinessService
             Price = request.Price,
             StockQuantity = request.StockQuantity,
             LowStockThreshold = request.LowStockThreshold,
+            IsAvailable = request.IsAvailable,
         };
 
         var saved = await _repo.CreateProductAsync(product, ct);
@@ -530,6 +531,30 @@ public class BusinessService
     {
         var products = await _repo.GetProductsByBusinessAsync(businessId, ct);
         return products.Select(ToProductResponse).ToList();
+    }
+
+    public async Task<(bool Success, string? Error, ProductResponse? Product)> UpdateProductAsync(
+        long productId, UpdateProductRequest request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name))
+            return (false, "Mahsulot nomi bo'sh bo'lishi mumkin emas.", null);
+
+        var product = await _repo.GetProductByIdAsync(productId, ct);
+        if (product is null) return (false, "Bunday mahsulot topilmadi.", null);
+
+        product.Name = request.Name.Trim();
+        product.Price = request.Price;
+        product.Aliases = (request.Aliases ?? new List<string>())
+            .Where(alias => !string.IsNullOrWhiteSpace(alias))
+            .Select(alias => alias.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        product.IsAvailable = request.IsAvailable;
+
+        var updated = await _repo.UpdateProductAsync(product, ct);
+        return updated is null
+            ? (false, "Bunday mahsulot topilmadi.", null)
+            : (true, null, ToProductResponse(updated));
     }
 
     public async Task<List<ProductResponse>> GetLowStockProductsAsync(long businessId, CancellationToken ct = default)

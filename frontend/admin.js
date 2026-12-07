@@ -393,6 +393,7 @@ async function loadProductsFromApi() {
         id: product.id,
         name: product.name,
         price: product.price,
+                aliases,
                 kind: aliases.includes("drink") ? "drink"
             : aliases.includes("fruit") ? "fruit"
             : aliases.includes("dessert") ? "dessert"
@@ -929,15 +930,22 @@ function renderProducts() {
   $("dessert-count").textContent = String(desserts.length);
   const badgeMap = { "food-count-badge": foods.length, "drink-count-badge": drinks.length, "fruit-count-badge": fruits.length, "dessert-count-badge": desserts.length };
   Object.entries(badgeMap).forEach(([id, n]) => { const el = $(id); if (el) el.textContent = String(n); });
+  const canEditProducts = ["restaurant-admin", "manager"].includes(activeRole);
   const rowHtml = product => `<div class="item">
       <img class="item-thumb" src="${esc(product.image)}" alt="">
       <div class="item-body"><strong>${esc(product.name)}</strong><small>${product.isAvailable ? "Mavjud" : "Vaqtincha yo‘q"}</small></div>
-      <span class="item-end"><strong>${fmtSum(product.price)} so‘m</strong></span>
+      <span class="item-end"><strong>${fmtSum(product.price)} so‘m</strong>${canEditProducts ? `<button class="btn btn-ghost btn-sm" type="button" data-product-edit="${product.id}">Tahrirlash</button>` : ""}</span>
     </div>`;
   $("product-items").innerHTML = foods.map(rowHtml).join("");
   $("drink-items").innerHTML = drinks.map(rowHtml).join("");
   $("fruit-items").innerHTML = fruits.map(rowHtml).join("");
   $("dessert-items").innerHTML = desserts.map(rowHtml).join("");
+  document.querySelectorAll("[data-product-edit]").forEach(button => {
+    button.addEventListener("click", () => {
+      const product = products.find(item => String(item.id) === button.dataset.productEdit);
+      if (product) openProductForm(product);
+    });
+  });
 }
 
 function fmtDate(value) {
@@ -1143,6 +1151,13 @@ function requireOwner() {
   flash("Avval restoran egasi yoki xodim sifatida tizimga kiring.", true);
   return false;
 }
+function requireProductEditor() {
+  if (!["restaurant-admin", "manager"].includes(activeRole)) {
+    flash("Menyuni faqat restoran egasi yoki menejer tahrirlashi mumkin.", true);
+    return false;
+  }
+  return requireOwner();
+}
 // ---------- CRUD: Stol ----------
 // "＋ Stol qo'shish" — alohida sahifada ochiladi
 $("table-add-toggle").addEventListener("click", () => {
@@ -1221,12 +1236,31 @@ $("table-status-save").addEventListener("click", async () => {
 // ---------- CRUD: Mahsulot (taom/ichimlik) ----------
 // "＋ Qo'shish" (menyu kategoriyalari) — alohida sahifada ochiladi; qaysi bo'limdan bosilgani eslab qolinadi
 let mealsReturnView = "meals-food";
+let editingProductId = null;
+
+function openProductForm(product = null, returnView = "meals-food") {
+  if (!requireProductEditor()) return;
+
+  editingProductId = product ? product.id : null;
+  mealsReturnView = product ? `meals-${product.kind}` : returnView;
+  $("product-form").reset();
+  $("product-form-message").textContent = "";
+  $("product-name").value = product?.name || "";
+  $("product-price").value = product ? fmtSum(product.price) : "";
+  $("product-kind").value = product?.kind || returnView.replace("meals-", "") || "food";
+  $("product-availability").value = product ? String(product.isAvailable !== false) : "true";
+  $("product-form-title").textContent = product ? "MAHSULOTNI TAHRIRLASH" : "YANGI MAHSULOT";
+  $("product-form-submit").textContent = product ? "Saqlash" : "＋ Saqlash";
+  $("product-image-field").hidden = Boolean(product);
+  $("product-preview-field").hidden = Boolean(product);
+  $("product-preview").innerHTML = "<span>Taom rasmi</span>";
+  setOwnerView("meals-add");
+}
+
 document.querySelectorAll("[data-product-add]").forEach(btn => {
   btn.addEventListener("click", () => {
-    mealsReturnView = btn.dataset.returnView || "meals-food";
+    openProductForm(null, btn.dataset.returnView || "meals-food");
     $("product-kind").value = btn.dataset.kind || "food";
-    $("product-form-message").textContent = "";
-    setOwnerView("meals-add");
   });
 });
 
@@ -1238,37 +1272,91 @@ $("product-form").addEventListener("submit", event => {
   const name = $("product-name").value.trim();
   const price = moneyValue($("product-price"));
   const kind = $("product-kind").value;
+  const isAvailable = $("product-availability").value === "true";
   const preview = document.querySelector("#product-preview img");
   if (!name || price < 0) return;
-  createProduct(name, price, kind, preview ? preview.src : fallbackFoodImage, event.target);
+  if (editingProductId !== null) {
+    updateProduct(editingProductId, name, price, kind, isAvailable);
+  } else {
+    createProduct(name, price, kind, isAvailable, preview ? preview.src : fallbackFoodImage);
+  }
 });
 
-async function createProduct(name, price, kind, image, form) {
-  if (!requireOwner()) return;
+async function createProduct(name, price, kind, isAvailable, image) {
+  if (!requireProductEditor()) return;
   try {
     const saved = await api("/Product/Create", {
       method: "POST",
       headers: { "X-Owner-Token": ownerToken },
-      body: JSON.stringify({ businessId: Number(activeBusinessId), name, price, unit: "dona", aliases: [kind] }),
+      body: JSON.stringify({ businessId: Number(activeBusinessId), name, price, unit: "dona", aliases: [kind], isAvailable }),
     });
     products.push({
       id: saved.id,
       name: saved.name || name,
       price: saved.price ?? price,
       kind,
+      aliases: saved.aliases || [kind],
       image,
       isAvailable: saved.isAvailable !== false,
     });
-    form.reset();
-    $("product-preview").innerHTML = "<span>Taom rasmi</span>";
+    resetProductForm();
     renderProducts();
-    setOwnerView(mealsReturnView); // saqlangach ro'yxatga (getList) qaytish
+    const returnView = mealsReturnView;
+    setOwnerView(returnView);
         flash(kind === "drink" ? "Ichimlik menyuga qo‘shildi."
           : kind === "fruit" ? "Meva menyuga qo‘shildi."
           : kind === "dessert" ? "Shirinlik menyuga qo‘shildi."
           : "Taom menyuga qo‘shildi.");
   } catch (error) {
     flash("Mahsulotni saqlab bo‘lmadi: " + error.message, true);
+  }
+}
+
+function resetProductForm() {
+  editingProductId = null;
+  $("product-form").reset();
+  $("product-kind").value = "food";
+  $("product-availability").value = "true";
+  $("product-form-title").textContent = "YANGI MAHSULOT";
+  $("product-form-submit").textContent = "＋ Saqlash";
+  $("product-image-field").hidden = false;
+  $("product-preview-field").hidden = false;
+  $("product-preview").innerHTML = "<span>Taom rasmi</span>";
+}
+
+async function updateProduct(productId, name, price, kind, isAvailable) {
+  if (!requireProductEditor()) return;
+  const existing = products.find(product => String(product.id) === String(productId));
+  if (!existing) {
+    flash("Tahrirlanadigan mahsulot topilmadi.", true);
+    return;
+  }
+
+  const categoryAliases = new Set(["food", "drink", "fruit", "dessert"]);
+  const aliases = (existing.aliases || [])
+    .filter(alias => !categoryAliases.has(String(alias).toLowerCase()));
+  aliases.push(kind);
+
+  try {
+    const saved = await api(`/Product/Update/${productId}`, {
+      method: "PUT",
+      headers: { "X-Owner-Token": ownerToken },
+      body: JSON.stringify({ name, price, aliases, isAvailable }),
+    });
+    Object.assign(existing, {
+      name: saved.name || name,
+      price: saved.price ?? price,
+      aliases: saved.aliases || aliases,
+      kind,
+      isAvailable: saved.isAvailable ?? isAvailable,
+    });
+    const returnView = mealsReturnView;
+    resetProductForm();
+    renderProducts();
+    setOwnerView(returnView);
+    flash("Mahsulot ma’lumoti yangilandi.");
+  } catch (error) {
+    flash("Mahsulotni yangilab bo‘lmadi: " + error.message, true);
   }
 }
 

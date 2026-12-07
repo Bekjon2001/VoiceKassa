@@ -323,6 +323,20 @@ public class BusinessRepository : IBusinessRepository
     public Task<Product?> GetProductByIdAsync(long productId, CancellationToken ct = default) =>
         _db.Products.FirstOrDefaultAsync(p => p.Id == productId, ct);
 
+    public async Task<Product?> UpdateProductAsync(Product product, CancellationToken ct = default)
+    {
+        var existing = await _db.Products.FindAsync(new object[] { product.Id }, ct);
+        if (existing is null) return null;
+
+        existing.Name = product.Name;
+        existing.Price = product.Price;
+        existing.Aliases = product.Aliases;
+        existing.IsAvailable = product.IsAvailable;
+        existing.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return existing;
+    }
+
     public Task<List<Product>> GetProductsByBusinessAsync(long businessId, CancellationToken ct = default) =>
         _db.Products.Where(p => p.BusinessId == businessId).OrderBy(p => p.Name).ToListAsync(ct);
 

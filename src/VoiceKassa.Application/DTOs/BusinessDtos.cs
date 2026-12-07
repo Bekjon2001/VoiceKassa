@@ -258,6 +258,17 @@ public class CreateProductRequest
     public decimal? StockQuantity { get; set; }
     [Range(0, double.MaxValue)]
     public decimal LowStockThreshold { get; set; }
+    public bool IsAvailable { get; set; } = true;
+}
+
+public class UpdateProductRequest
+{
+    [Required, StringLength(200, MinimumLength = 1)]
+    public string Name { get; set; } = string.Empty;
+    [Range(0, double.MaxValue)]
+    public decimal Price { get; set; }
+    public List<string> Aliases { get; set; } = new();
+    public bool IsAvailable { get; set; }
 }
 
 public class UpdateStockRequest

@@ -214,4 +214,44 @@ public class StaffRoleTests
         repository.Verify(repo => repo.CloseAtomicallyAsync(
             44, PaymentType.Card, It.IsAny<CancellationToken>(), OrderStatus.Ready), Times.Once);
     }
+
+    [Fact]
+    public async Task UpdateProductAsync_UpdatesEditableMenuFields()
+    {
+        var product = new Product
+        {
+            Id = 9,
+            BusinessId = 7,
+            Name = "Cola",
+            Price = 15000,
+            IsAvailable = true,
+            Aliases = new List<string> { "drink", "cola zero" },
+        };
+        var repository = new Mock<IBusinessRepository>();
+        repository.Setup(repo => repo.GetProductByIdAsync(9, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(product);
+        repository.Setup(repo => repo.UpdateProductAsync(product, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(product);
+        var service = new BusinessService(
+            repository.Object,
+            NullLogger<BusinessService>.Instance,
+            Mock.Of<IAccessTokenIssuer>());
+
+        var (success, error, updated) = await service.UpdateProductAsync(9, new UpdateProductRequest
+        {
+            Name = "Cola 1L",
+            Price = 18000,
+            Aliases = new List<string> { " drink ", "cola zero", "COLA ZERO" },
+            IsAvailable = false,
+        });
+
+        Assert.True(success);
+        Assert.Null(error);
+        Assert.NotNull(updated);
+        Assert.Equal("Cola 1L", updated.Name);
+        Assert.Equal(18000, updated.Price);
+        Assert.False(updated.IsAvailable);
+        Assert.Equal(new[] { "drink", "cola zero" }, updated.Aliases);
+        repository.Verify(repo => repo.UpdateProductAsync(product, It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

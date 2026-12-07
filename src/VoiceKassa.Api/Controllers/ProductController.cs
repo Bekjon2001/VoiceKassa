@@ -25,6 +25,21 @@ public class ProductController : ApiControllerBase
         return success ? Ok(product) : BadRequest(new { error });
     }
 
+    [HttpPut("{productId:long}")]
+    [SuperAdminReadOnly]
+    public async Task<IActionResult> Update(long productId, [FromBody] UpdateProductRequest request, CancellationToken ct)
+    {
+        var existing = await _businessService.GetProductByIdAsync(productId, ct);
+        if (existing is null) return NotFound(new { error = "Bunday mahsulot topilmadi." });
+
+        var access = await _businessService.AuthorizeOwnerAsync(
+            existing.BusinessId, Request.Headers["X-Owner-Token"].FirstOrDefault(), ct);
+        if (!access.Success) return Unauthorized(new { error = access.Error });
+
+        var (success, error, product) = await _businessService.UpdateProductAsync(productId, request, ct);
+        return success ? Ok(product) : BadRequest(new { error });
+    }
+
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> GetByBusiness([FromQuery] long businessId, CancellationToken ct)
