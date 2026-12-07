@@ -49,6 +49,21 @@ const VIEW_TITLES = {
   reservations: ["Bronlar", "Stol bronlarini boshqaring."],
 };
 const ROLE_NAMES = { 0: "Ega", 1: "Menejer", 2: "Kassir", 3: "Ofitsiant", 4: "Oshpaz" };
+const LOGIN_ROLE_NAMES = {
+  "restaurant-admin": "Restoran egasi",
+  manager: "Menejer",
+  cashier: "Kassir",
+  waiter: "Ofitsiant",
+  cook: "Oshpaz",
+  "super-admin": "Super Admin",
+};
+const LOGIN_ROLE_AVATARS = {
+  "restaurant-admin": "avatar--owner",
+  manager: "avatar--manager",
+  cashier: "avatar--cashier",
+  waiter: "avatar--waiter",
+  cook: "avatar--cook",
+};
 const ROLE_META = {
   0: { badge: "role-badge--owner", avatar: "avatar--owner" },
   1: { badge: "role-badge--manager", avatar: "avatar--manager" },
@@ -216,6 +231,12 @@ async function enterWorkspace(session) {
   document.body.classList.toggle("super-admin-readonly", activeRole === "super-admin");
   document.body.dataset.role = activeRole;
   $("super-admin-picker-wrap").hidden = activeRole !== "super-admin";
+  const signedInName = (session.fullName || session.ownerFullName || "").trim() || "Foydalanuvchi";
+  $("signed-in-user-name").textContent = signedInName;
+  $("signed-in-user-role").textContent = LOGIN_ROLE_NAMES[activeRole] || "Xodim";
+  const userAvatar = $("signed-in-user-avatar");
+  userAvatar.textContent = signedInName.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toLocaleUpperCase("uz-UZ") || "?";
+  userAvatar.className = `avatar ${LOGIN_ROLE_AVATARS[activeRole] || ""}`;
   $("entry-stage").hidden = true;
   $("owner-area").hidden = false;
   configureRoleNavigation();
