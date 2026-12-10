@@ -1,5 +1,8 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Moq;
 using Microsoft.Extensions.Logging.Abstractions;
+using VoiceKassa.Api.Controllers;
 using VoiceKassa.Application.DTOs;
 using VoiceKassa.Application.Interfaces;
 using VoiceKassa.Application.Services;
@@ -11,6 +14,42 @@ namespace VoiceKassa.Api.Tests;
 
 public class ReservationTableSessionTests
 {
+    [Fact]
+    public async Task GetAvailableTablesAsync_AllowsAnonymousCustomers()
+    {
+        var reservationRepo = new Mock<IReservationRepository>();
+        var businessRepo = new Mock<IBusinessRepository>();
+        businessRepo.Setup(repo => repo.GetTablesByBusinessAsync(7, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Table> { new() { Id = 91, BusinessId = 7, Name = "Stol 1", Capacity = 4 } });
+        reservationRepo.Setup(repo => repo.IsTableFreeAsync(91, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var reservationService = new ReservationService(
+            reservationRepo.Object,
+            businessRepo.Object,
+            NullLogger<ReservationService>.Instance);
+        var businessService = new BusinessService(
+            businessRepo.Object,
+            NullLogger<BusinessService>.Instance,
+            Mock.Of<IAccessTokenIssuer>());
+        var controller = new ReservationController(
+            reservationService,
+            businessService,
+            new ReservationEnterLimiter())
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext(),
+            },
+        };
+
+        var result = await controller.GetAvailable(7, DateTime.Today);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var tables = Assert.IsType<List<TableResponse>>(ok.Value);
+        Assert.Single(tables);
+        Assert.Equal("Stol 1", tables[0].Name);
+    }
+
     [Fact]
     public async Task EnterByCodeAsync_RejectsDifferentTableWhenCurrentSessionHasOpenOrder()
     {

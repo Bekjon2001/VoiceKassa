@@ -138,8 +138,6 @@ public class ReservationController : ApiControllerBase
     public async Task<IActionResult> GetAvailable(
         [FromQuery] long businessId, [FromQuery] DateTime date, [FromQuery] int guests = 1, CancellationToken ct = default)
     {
-        var accessError = EnsureBusinessReadAccess(businessId, VoiceKassa.Domain.Enums.StaffRole.Waiter);
-        if (accessError is not null) return accessError;
         var list = await _reservationService.GetAvailableTablesAsync(businessId, date, guests, ct);
         return Ok(list);
     }
