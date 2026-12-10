@@ -150,14 +150,46 @@ public class StaffRoleTests
 
         var (success, error, result) = await service.UpdateStaffCredentialsAsync(
             21,
-            new UpdateStaffCredentialsRequest { Login = " Ali.Cashier ", Password = "new-secure-pass" });
+            new UpdateStaffCredentialsRequest { Login = " Ali.Cashier ", Password = "pw1" });
 
         Assert.True(success);
         Assert.Null(error);
         Assert.NotNull(result);
         Assert.Equal("ali.cashier", result.Login);
-        Assert.True(PasswordHasher.Verify("new-secure-pass", staff.PasswordHash!));
-        Assert.NotEqual("new-secure-pass", staff.PasswordHash);
+        Assert.True(PasswordHasher.Verify("pw1", staff.PasswordHash!));
+        Assert.NotEqual("pw1", staff.PasswordHash);
+    }
+
+    [Fact]
+    public async Task CreateStaffAsync_AcceptsPasswordShorterThanEightCharacters()
+    {
+        var repository = new Mock<IBusinessRepository>();
+        repository.Setup(repo => repo.GetBusinessByIdAsync(7, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Business { Id = 7, IsActive = true });
+        repository.Setup(repo => repo.IsStaffLoginTakenAsync("ali", null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        repository.Setup(repo => repo.CreateStaffAsync(It.IsAny<Staff>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Staff staff, CancellationToken _) => staff);
+        var service = new BusinessService(
+            repository.Object,
+            NullLogger<BusinessService>.Instance,
+            Mock.Of<IAccessTokenIssuer>());
+
+        var (success, error, result) = await service.CreateStaffAsync(new CreateStaffRequest
+        {
+            BusinessId = 7,
+            FullName = "Ali Valiyev",
+            Login = "ali",
+            Password = "pw1",
+            Role = StaffRole.Cashier,
+        });
+
+        Assert.True(success);
+        Assert.Null(error);
+        Assert.NotNull(result);
+        repository.Verify(repo => repo.CreateStaffAsync(
+            It.Is<Staff>(staff => PasswordHasher.Verify("pw1", staff.PasswordHash)),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

@@ -387,8 +387,8 @@ public class BusinessService
             return (false, "Login 3 dan 100 tagacha belgidan iborat bo'lishi kerak.", null);
         if (login.Any(ch => !char.IsLetterOrDigit(ch) && ch is not '.' and not '_' and not '-'))
             return (false, "Login faqat harf, raqam, nuqta, pastki chiziq va tire ishlatishi mumkin.", null);
-        if (string.IsNullOrEmpty(request.Password) || request.Password.Length < 8)
-            return (false, "Parol kamida 8 ta belgidan iborat bo'lishi kerak.", null);
+        if (string.IsNullOrEmpty(request.Password))
+            return (false, "Parol kiritish majburiy.", null);
         if (await _repo.IsStaffLoginTakenAsync(login, null, ct))
             return (false, "Bu login band.", null);
 
@@ -424,8 +424,8 @@ public class BusinessService
             return (false, "Login 3 dan 100 tagacha belgidan iborat bo'lishi kerak.", null);
         if (login.Any(ch => !char.IsLetterOrDigit(ch) && ch is not '.' and not '_' and not '-'))
             return (false, "Login faqat harf, raqam, nuqta, pastki chiziq va tire ishlatishi mumkin.", null);
-        if (string.IsNullOrEmpty(request.Password) || request.Password.Length < 8)
-            return (false, "Parol kamida 8 ta belgidan iborat bo'lishi kerak.", null);
+        if (string.IsNullOrEmpty(request.Password))
+            return (false, "Parol kiritish majburiy.", null);
         if (await _repo.IsStaffLoginTakenAsync(login, staffId, ct))
             return (false, "Bu login band.", null);
 

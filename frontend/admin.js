@@ -1445,7 +1445,7 @@ $("staff-create-form").addEventListener("submit", async event => {
   if (!hireRaw) { setMsg(message, "Ishga kirgan sana majburiy maydon.", "err"); return; }
   if (hireRaw < HIRE_MIN_DATE) { setMsg(message, "Ishga kirgan sana bugungidan kichik bo‘lishi mumkin emas.", "err"); return; }
   if (login.length < 3) { setMsg(message, "Login kamida 3 ta belgidan iborat bo‘lishi kerak.", "err"); return; }
-  if (password.length < 8) { setMsg(message, "Parol kamida 8 ta belgidan iborat bo‘lishi kerak.", "err"); return; }
+  if (!password) { setMsg(message, "Parol majburiy maydon.", "err"); return; }
   setMsg(message, "Saqlanmoqda...");
   try {
     const saved = await api("/Business/CreateStaff/staff", {
@@ -1514,7 +1514,7 @@ $("staff-credentials-form").addEventListener("submit", async event => {
   const login = $("staff-credentials-login").value.trim();
   const password = $("staff-credentials-password").value;
   if (login.length < 3) { setMsg(message, "Login kamida 3 ta belgidan iborat bo‘lishi kerak.", "err"); return; }
-  if (password.length < 8) { setMsg(message, "Yangi parol kamida 8 ta belgidan iborat bo‘lishi kerak.", "err"); return; }
+  if (!password) { setMsg(message, "Yangi parol majburiy maydon.", "err"); return; }
 
   setMsg(message, "Saqlanmoqda...");
   try {
