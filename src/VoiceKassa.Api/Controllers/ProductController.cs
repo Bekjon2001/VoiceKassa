@@ -44,8 +44,6 @@ public class ProductController : ApiControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> GetByBusiness([FromQuery] long businessId, CancellationToken ct)
     {
-        var accessError = EnsureBusinessReadAccess(businessId);
-        if (accessError is not null) return accessError;
         var products = await _businessService.GetProductsAsync(businessId, ct);
         return Ok(products);
     }
