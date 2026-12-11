@@ -142,6 +142,9 @@ public class OrderController : ApiControllerBase
     {
         var order = await _orderService.GetOrderAsync(orderId, ct);
         if (order is null) return NotFound(new { error = "Buyurtma topilmadi." });
+        if (!IsCookRole)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { error = "Buyurtmani faqat oshpaz qabul qilishi mumkin." });
 
         var (allowed, authError) = await AuthorizeOrderAccessAsync(order, ct, StaffRole.Cook);
         if (!allowed) return authError!;

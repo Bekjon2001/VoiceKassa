@@ -500,7 +500,7 @@ function renderKitchenOrders() {
     const itemRows = (order.items || []).map(i =>
       `<tr><td class="cell-name">${esc(i.productNameSpoken)}</td><td class="cell-qty">${i.quantity}</td><td class="cell-sum">${fmtSum(i.unitPrice)} so'm</td><td class="cell-sum">${fmtSum(i.lineTotal)} so'm</td><td class="cell-act">${canManageKitchen ? `<button class="btn btn-ghost btn-sm" type="button" data-kitchen-remove-item="${i.id}" data-kitchen-order="${order.id}" title="Bu taomni buyurtmadan o'chirish">✕</button>` : ""}</td></tr>`
     ).join("");
-    const canStart = canManageKitchen && Number(order.status) === 0;
+    const canStart = activeRole === "cook" && Number(order.status) === 0;
     const canReady = canManageKitchen && Number(order.status) === 1;
     const canClose = canTakePayment && Number(order.status) === 4;
     return `<div class="item kitchen-order">
