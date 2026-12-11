@@ -16,6 +16,7 @@ public class AppDbContext : DbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<TelegramLinkToken> TelegramLinkTokens => Set<TelegramLinkToken>();
     public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
     public DbSet<RestaurantOwner> RestaurantOwners => Set<RestaurantOwner>();
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
@@ -55,6 +56,21 @@ public class AppDbContext : DbContext
                 .HasFilter("\"STATUS\" IN (0, 1)");
             // 6 raqamli kod butun tizimda yagona — takrorlanmasligi shart.
             e.HasIndex(x => x.Code).IsUnique();
+            e.HasIndex(x => x.TelegramChatId)
+                .HasDatabaseName("IX_RESERVATIONS_TELEGRAM_CHAT_ID");
+        });
+
+        modelBuilder.Entity<TelegramLinkToken>(e =>
+        {
+            e.HasIndex(x => x.TokenHash)
+                .IsUnique()
+                .HasDatabaseName("IX_TELEGRAM_LINK_TOKENS_TOKEN_HASH");
+            e.HasIndex(x => new { x.ReservationId, x.UsedAt })
+                .HasDatabaseName("IX_TELEGRAM_LINK_TOKENS_RESERVATION_ID_USED_AT");
+            e.HasOne(x => x.Reservation)
+                .WithMany()
+                .HasForeignKey(x => x.ReservationId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Staff>(e =>

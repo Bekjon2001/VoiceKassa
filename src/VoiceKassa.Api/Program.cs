@@ -7,6 +7,8 @@ using System.Net;
 using VoiceKassa.AiServices;
 using Microsoft.AspNetCore.Diagnostics;
 using VoiceKassa.Api;
+using VoiceKassa.Api.Configuration;
+using VoiceKassa.Api.Services;
 using VoiceKassa.Application.Interfaces;
 using VoiceKassa.Application.Services;
 using VoiceKassa.DataLayer;
@@ -73,6 +75,8 @@ builder.Services.AddSingleton(geminiOptions);
 
 // --- Sozlamalar (Setup kalitlari) ---
 builder.Services.Configure<SetupKeyOptions>(builder.Configuration.GetSection("Setup:Keys"));
+builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Telegram"));
+builder.Services.Configure<PublicOptions>(builder.Configuration.GetSection("Public"));
 
 var setup = builder.Configuration.GetSection("Setup:Keys").Get<SetupKeyOptions>();
 // Development uchun konfiguratsiyada kalit bo'lmasa, lokal standart kalit ishlatiladi.
@@ -102,6 +106,8 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ReservationService>();
 // Bron kodi bilan kirish (enter) cheklovi — singleton: butun ilova bo'ylab bitta hisob.
 builder.Services.AddSingleton<ReservationEnterLimiter>();
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Telegram:BotToken"]))
+    builder.Services.AddHostedService<TelegramBotService>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {

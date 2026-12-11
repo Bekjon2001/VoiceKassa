@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
+using System.Text;
 using VoiceKassa.Application.DTOs;
 using VoiceKassa.Application.Interfaces;
 using VoiceKassa.Domain.Entities;
@@ -127,6 +128,88 @@ public class ReservationService
     public Task<Reservation?> GetBySessionTokenAsync(string sessionToken, CancellationToken ct = default) =>
         _repo.GetBySessionTokenAsync(sessionToken, ct);
 
+    public async Task<string?> CreateTelegramLinkTokenAsync(
+        string? sessionToken, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(sessionToken)) return null;
+        var reservation = await _repo.GetBySessionTokenAsync(sessionToken.Trim(), ct);
+        if (reservation is null ||
+            reservation.Status is ReservationStatus.Closed or ReservationStatus.Cancelled)
+            return null;
+
+        var now = DateTime.UtcNow;
+        var token = NewTelegramToken();
+        await _repo.AddTelegramLinkTokenAsync(new TelegramLinkToken
+        {
+            ReservationId = reservation.Id,
+            TokenHash = HashTelegramToken(token),
+            Purpose = "link",
+            CreatedAt = now,
+            ExpiresAt = now.AddMinutes(10),
+        }, ct);
+        return token;
+    }
+
+    public Task<Reservation?> LinkTelegramChatAsync(
+        string token, long chatId, CancellationToken ct = default)
+    {
+        if (!IsValidTelegramToken(token)) return Task.FromResult<Reservation?>(null);
+        return _repo.LinkTelegramChatAsync(HashTelegramToken(token), chatId, DateTime.UtcNow, ct);
+    }
+
+    public async Task<(Reservation? Reservation, string? Token)> CreateTelegramRecoveryTokenAsync(
+        long chatId, CancellationToken ct = default)
+    {
+        var reservation = await _repo.GetActiveByTelegramChatIdAsync(chatId, ct);
+        if (reservation is null) return (null, null);
+
+        var now = DateTime.UtcNow;
+        var token = NewTelegramToken();
+        await _repo.AddTelegramLinkTokenAsync(new TelegramLinkToken
+        {
+            ReservationId = reservation.Id,
+            TokenHash = HashTelegramToken(token),
+            Purpose = "recover",
+            CreatedAt = now,
+            ExpiresAt = now.AddMinutes(10),
+        }, ct);
+        return (reservation, token);
+    }
+
+    public async Task<EnterReservationResponse?> RecoverByTelegramTokenAsync(
+        string token, CancellationToken ct = default)
+    {
+        if (!IsValidTelegramToken(token)) return null;
+        var reservation = await _repo.RecoverTelegramSessionAsync(
+            HashTelegramToken(token), AccessTokens.New(), DateTime.UtcNow, ct);
+        return reservation is null ? null : ToEnterResponse(reservation, reservation.Table?.Name);
+    }
+
+    private static string NewTelegramToken() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
+
+    private static string HashTelegramToken(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    private static bool IsValidTelegramToken(string? token) =>
+        token is { Length: 43 } && token.All(character =>
+            character is >= 'A' and <= 'Z' or
+                >= 'a' and <= 'z' or
+                >= '0' and <= '9' or '-' or '_');
+
+    private static EnterReservationResponse ToEnterResponse(Reservation reservation, string? tableName) => new()
+    {
+        SessionToken = reservation.SessionToken!,
+        ReservationId = reservation.Id,
+        BusinessId = reservation.BusinessId,
+        TableId = reservation.TableId,
+        TableName = tableName ?? $"Stol {reservation.TableId}",
+        Status = reservation.Status,
+    };
+
     /// <summary>
     /// Kod bilan kirish: SESSION_TOKEN beriladi va status "Kelgan" bo'ladi.
     /// Yopilgan/bekor qilingan bron bilan kirib bo'lmaydi.
@@ -179,6 +262,7 @@ public class ReservationService
         {
             currentReservation.Status = ReservationStatus.Cancelled;
             currentReservation.SessionToken = null;
+            await ClearTelegramBindingAsync(currentReservation, ct);
         }
 
         // Har bir "kirish" yangi sessiya ochadi (eski token bekor qilinadi) —
@@ -211,6 +295,7 @@ public class ReservationService
 
         reservation.Status = ReservationStatus.Cancelled;
         reservation.SessionToken = null;
+        await ClearTelegramBindingAsync(reservation, ct);
         await _repo.SaveChangesAsync(ct);
 
         var table = await _businessRepo.GetTableByIdAsync(reservation.TableId, ct);
@@ -249,6 +334,7 @@ public class ReservationService
         if (reservation.Status is ReservationStatus.Closed or ReservationStatus.Cancelled) return;
 
         reservation.Status = ReservationStatus.Closed;
+        await ClearTelegramBindingAsync(reservation, ct);
         await _repo.SaveChangesAsync(ct);
     }
 
@@ -357,6 +443,7 @@ public class ReservationService
         {
             currentReservation.Status = ReservationStatus.Cancelled;
             currentReservation.SessionToken = null;
+            await ClearTelegramBindingAsync(currentReservation, ct);
         }
 
         var token = Guid.NewGuid().ToString("N");
@@ -390,6 +477,12 @@ public class ReservationService
     }
 
     // ---------- Yordamchi metodlar ----------
+
+    private async Task ClearTelegramBindingAsync(Reservation reservation, CancellationToken ct)
+    {
+        reservation.TelegramChatId = null;
+        await _repo.RevokeUnusedTelegramTokensAsync(reservation.Id, DateTime.UtcNow, ct);
+    }
 
     private async Task<(bool Ok, string? Error, Table? Table, DateTime BookingDate)> ValidateTableAndDateAsync(
         long businessId, long tableId, DateTime bookingDate, CancellationToken ct)

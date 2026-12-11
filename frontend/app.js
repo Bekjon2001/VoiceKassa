@@ -313,6 +313,51 @@ async function initMenuPage() {
   if (titleEl) titleEl.textContent = tableName;
   if (locationNote) locationNote.textContent = `${tableName} tanlandi. Menyudan taom tanlang.`;
 
+  const telegramButton = document.getElementById("telegram-save-button");
+  if (telegramButton) {
+    try {
+      const statusResponse = await fetch(`${API_BASE}/Reservation/TelegramStatus/telegram-status`);
+      if (statusResponse.ok) {
+        telegramButton.hidden = false;
+        telegramButton.addEventListener("click", async () => {
+          telegramButton.disabled = true;
+          const message = document.getElementById("form-message");
+          const telegramLink = document.getElementById("telegram-link-fallback");
+          const popup = window.open("about:blank", "_blank");
+          if (popup) popup.opener = null;
+          try {
+            const response = await fetch(`${API_BASE}/Reservation/TelegramLink/telegram-link`, {
+              method: "POST",
+              headers: tableTokenHeaders(),
+            });
+            if (response.status === 404) {
+              if (popup) popup.close();
+              telegramButton.hidden = true;
+              return;
+            }
+            const data = await response.json();
+            if (!response.ok || !data.url) {
+              throw new Error(data.error || "Telegramga ulanish havolasini yaratib bo'lmadi.");
+            }
+            if (popup) popup.location.href = data.url;
+            else {
+              telegramLink.href = data.url;
+              telegramLink.hidden = false;
+              if (message) message.textContent = "Brauzer qalqib chiquvchi oynani blokladi. Telegram havolasini bosing.";
+            }
+          } catch (error) {
+            if (popup) popup.close();
+            if (message) message.textContent = error.message || "Telegramga ulanishda xatolik yuz berdi.";
+          } finally {
+            telegramButton.disabled = false;
+          }
+        });
+      }
+    } catch {
+      telegramButton.hidden = true;
+    }
+  }
+
   // "Stolni almashtirish" linki — sessiyani tozalab, kod oynasiga qaytaradi.
   // Link FAQAT buyurtma qutisi butunlay bo'sh bo'lganda ko'rinadi
   // (updateSelectionSummary() boshqaradi).

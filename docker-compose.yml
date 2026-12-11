@@ -15,6 +15,9 @@ services:
       Jwt__SigningKey: ${Jwt__SigningKey:? .env faylida Jwt__SigningKey kiriting}
       Gemini__ApiKey: ${Gemini__ApiKey:? .env faylida Gemini__ApiKey kiriting}
       Gemini__Model: ${Gemini__Model:-gemini-2.0-flash}
+      Telegram__BotToken: ${Telegram__BotToken:-}
+      Telegram__BotUsername: ${Telegram__BotUsername:-}
+      Public__BaseUrl: ${Public__BaseUrl:-}
       Setup__Keys__FirstSuperAdminKey: ${Setup__Keys__FirstSuperAdminKey:? .env faylida Setup__Keys__FirstSuperAdminKey kiriting}
     ports:
       # API faqat shu kompyuterning o'zidan ochiladi.

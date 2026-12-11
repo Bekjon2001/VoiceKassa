@@ -58,6 +58,9 @@ public class Reservation
     [MaxLength(200)]
     public string? SessionToken { get; set; }
 
+    [Column("TELEGRAM_CHAT_ID")]
+    public long? TelegramChatId { get; set; }
+
     [Column("STATUS")]
     public ReservationStatus Status { get; set; } = ReservationStatus.Waiting;
 

@@ -28,6 +28,96 @@ public class ReservationRepository : IReservationRepository
     public Task<Reservation?> GetBySessionTokenAsync(string sessionToken, CancellationToken ct = default) =>
         _db.Reservations.FirstOrDefaultAsync(r => r.SessionToken == sessionToken, ct);
 
+    public async Task<TelegramLinkToken> AddTelegramLinkTokenAsync(
+        TelegramLinkToken token, CancellationToken ct = default)
+    {
+        _db.TelegramLinkTokens.Add(token);
+        await _db.SaveChangesAsync(ct);
+        return token;
+    }
+
+    public async Task<Reservation?> LinkTelegramChatAsync(
+        string tokenHash, long chatId, DateTime nowUtc, CancellationToken ct = default)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        var link = await _db.TelegramLinkTokens
+            .Include(x => x.Reservation)
+            .ThenInclude(x => x!.Table)
+            .FirstOrDefaultAsync(x =>
+                x.TokenHash == tokenHash &&
+                x.Purpose == "link" &&
+                x.UsedAt == null &&
+                x.ExpiresAt > nowUtc &&
+                x.Reservation!.Status != ReservationStatus.Closed &&
+                x.Reservation.Status != ReservationStatus.Cancelled, ct);
+        if (link?.Reservation is null) return null;
+
+        var claimed = await _db.TelegramLinkTokens
+            .Where(x =>
+                x.Id == link.Id &&
+                x.UsedAt == null &&
+                x.ExpiresAt > nowUtc &&
+                x.Reservation!.Status != ReservationStatus.Closed &&
+                x.Reservation.Status != ReservationStatus.Cancelled)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.UsedAt, nowUtc), ct);
+        if (claimed != 1) return null;
+
+        link.Reservation.TelegramChatId = chatId;
+        await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return link.Reservation;
+    }
+
+    public async Task<Reservation?> RecoverTelegramSessionAsync(
+        string tokenHash, string newSessionToken, DateTime nowUtc, CancellationToken ct = default)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        var link = await _db.TelegramLinkTokens
+            .Include(x => x.Reservation)
+            .ThenInclude(x => x!.Table)
+            .FirstOrDefaultAsync(x =>
+                x.TokenHash == tokenHash &&
+                x.Purpose == "recover" &&
+                x.UsedAt == null &&
+                x.ExpiresAt > nowUtc &&
+                x.Reservation!.Status != ReservationStatus.Closed &&
+                x.Reservation.Status != ReservationStatus.Cancelled, ct);
+        if (link?.Reservation is null) return null;
+
+        var claimed = await _db.TelegramLinkTokens
+            .Where(x =>
+                x.Id == link.Id &&
+                x.UsedAt == null &&
+                x.ExpiresAt > nowUtc &&
+                x.Reservation!.Status != ReservationStatus.Closed &&
+                x.Reservation.Status != ReservationStatus.Cancelled)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.UsedAt, nowUtc), ct);
+        if (claimed != 1) return null;
+
+        link.Reservation.SessionToken = newSessionToken;
+        await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return link.Reservation;
+    }
+
+    public Task<Reservation?> GetActiveByTelegramChatIdAsync(long chatId, CancellationToken ct = default) =>
+        _db.Reservations
+            .Include(r => r.Table)
+            .Where(r =>
+                r.TelegramChatId == chatId &&
+                r.Status != ReservationStatus.Closed &&
+                r.Status != ReservationStatus.Cancelled)
+            .OrderByDescending(r => r.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+
+    public async Task RevokeUnusedTelegramTokensAsync(
+        long reservationId, DateTime usedAtUtc, CancellationToken ct = default)
+    {
+        await _db.TelegramLinkTokens
+            .Where(x => x.ReservationId == reservationId && x.UsedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.UsedAt, usedAtUtc), ct);
+    }
+
     public Task<bool> HasActiveForTableOnDateAsync(long tableId, DateTime bookingDate, CancellationToken ct = default) =>
         _db.Reservations.AnyAsync(r =>
             r.TableId == tableId &&

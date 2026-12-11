@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using VoiceKassa.Api.Configuration;
 using VoiceKassa.Api.Controllers;
 using VoiceKassa.Application.DTOs;
 using VoiceKassa.Application.Interfaces;
@@ -34,7 +36,8 @@ public class ReservationTableSessionTests
         var controller = new ReservationController(
             reservationService,
             businessService,
-            new ReservationEnterLimiter())
+            new ReservationEnterLimiter(),
+            Options.Create(new TelegramOptions()))
         {
             ControllerContext = new ControllerContext
             {

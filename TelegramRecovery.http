@@ -1,0 +1,18 @@
+@baseUrl = http://localhost:55983
+@tableToken = REPLACE_WITH_X_TABLE_TOKEN
+@recoveryToken = REPLACE_WITH_TELEGRAM_RECOVERY_TOKEN
+
+### Check whether Telegram linking is enabled (204 when configured)
+GET {{baseUrl}}/Reservation/TelegramStatus/telegram-status
+
+### Create a Telegram link for the current table session
+POST {{baseUrl}}/Reservation/TelegramLink/telegram-link
+X-Table-Token: {{tableToken}}
+
+### Recover the table session (the token is one-time)
+POST {{baseUrl}}/Reservation/RecoverByTelegram/recover-telegram
+Content-Type: application/json
+
+{
+  "token": "{{recoveryToken}}"
+}

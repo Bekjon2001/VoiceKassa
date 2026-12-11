@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5f1e9" />
+  <title>VoiceKassa | Sessiyani tiklash</title>
+  <script>
+    const recoveryUrl = new URL(window.location.href);
+    const recoveryToken = recoveryUrl.searchParams.get("t");
+    history.replaceState(null, "", recoveryUrl.pathname + recoveryUrl.hash);
+  </script>
+  <link rel="stylesheet" href="styles.css?v=9" />
+</head>
+<body>
+  <header class="menu-topbar reservation-topbar">
+    <a class="menu-back-link" href="tables.html">← Stol tanlash</a>
+    <a class="reservation-brand" href="index.html" aria-label="VoiceKassa bosh sahifa">
+      <span class="reservation-brand-mark" aria-hidden="true">VK</span>
+      <strong>VoiceKassa</strong>
+    </a>
+  </header>
+  <main class="shell reservation-page">
+    <section class="entry-panel" aria-labelledby="recover-title">
+      <div class="panel-heading">
+        <span class="step-label">SESSIYA</span>
+        <h1 id="recover-title">Stol sessiyasini tiklash</h1>
+        <p id="recovery-message" role="status">Tiklash havolasi tekshirilmoqda...</p>
+        <a id="tables-link" href="tables.html" hidden>Stol tanlash sahifasiga o'tish</a>
+      </div>
+    </section>
+  </main>
+  <script>
+    (async function () {
+      const message = document.getElementById("recovery-message");
+      const tablesLink = document.getElementById("tables-link");
+      function showError(text) {
+        message.textContent = text;
+        tablesLink.hidden = false;
+      }
+
+      if (!recoveryToken) {
+        showError("Tiklash havolasi topilmadi yoki noto'g'ri.");
+        return;
+      }
+
+      const apiBase = location.protocol.startsWith("http")
+        ? `${location.protocol}//${location.host}`
+        : "http://localhost:55983";
+      try {
+        const response = await fetch(`${apiBase}/Reservation/RecoverByTelegram/recover-telegram`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: recoveryToken }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          showError(data.error || "Sessiyani tiklab bo'lmadi. Havola eskirgan yoki ishlatilgan bo'lishi mumkin.");
+          return;
+        }
+
+        const session = {
+          token: data.sessionToken,
+          reservationId: data.reservationId,
+          businessId: data.businessId,
+          tableId: data.tableId,
+          tableName: data.tableName,
+        };
+        try {
+          localStorage.setItem("vk_table_session", JSON.stringify(session));
+        } catch {
+          showError("Brauzer sessiyani saqlay olmadi. Brauzer sozlamalarini tekshirib, stol tanlash sahifasidan qayta urinib ko'ring.");
+          return;
+        }
+        window.location.replace("menu.html");
+      } catch {
+        showError("Serverga ulanib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.");
+      }
+    })();
+  </script>
+</body>
+</html>

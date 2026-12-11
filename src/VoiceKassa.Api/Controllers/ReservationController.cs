@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
+using System.Text.RegularExpressions;
+using VoiceKassa.Api.Configuration;
 using VoiceKassa.Application.DTOs;
 using VoiceKassa.Application.Services;
 
@@ -18,15 +21,18 @@ public class ReservationController : ApiControllerBase
     private readonly ReservationService _reservationService;
     private readonly BusinessService _businessService;
     private readonly ReservationEnterLimiter _enterLimiter;
+    private readonly TelegramOptions _telegramOptions;
 
     public ReservationController(
         ReservationService reservationService,
         BusinessService businessService,
-        ReservationEnterLimiter enterLimiter)
+        ReservationEnterLimiter enterLimiter,
+        IOptions<TelegramOptions> telegramOptions)
     {
         _reservationService = reservationService;
         _businessService = businessService;
         _enterLimiter = enterLimiter;
+        _telegramOptions = telegramOptions.Value;
     }
 
     /// <summary>Yangi bron yaratish (X-Owner-Token).</summary>
@@ -154,5 +160,64 @@ public class ReservationController : ApiControllerBase
         var (success, error, result) = await _reservationService.SelectTableAsync(request, ct, sessionToken);
         if (success) return Ok(result);
         return BadRequest(new { error });
+    }
+
+    /// <summary>Telegram bot funksiyasi yoqilganligini tekshiradi.</summary>
+    [HttpGet("telegram-status")]
+    [AllowAnonymous]
+    public IActionResult TelegramStatus()
+    {
+        if (string.IsNullOrWhiteSpace(_telegramOptions.BotToken))
+            return NotFound();
+        return IsValidTelegramUsername(_telegramOptions.BotUsername) ? NoContent() : StatusCode(503);
+    }
+
+    /// <summary>Faol stol sessiyasini Telegram hisobiga bog'lash havolasini yaratadi.</summary>
+    [HttpPost("telegram-link")]
+    [AllowAnonymous]
+    public async Task<IActionResult> TelegramLink(CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(_telegramOptions.BotToken))
+            return NotFound();
+        if (!IsValidTelegramUsername(_telegramOptions.BotUsername))
+            return StatusCode(503, new { error = "Telegram bot sozlamalari to'liq emas." });
+
+        var token = await _reservationService.CreateTelegramLinkTokenAsync(
+            Request.Headers["X-Table-Token"].FirstOrDefault(), ct);
+        if (token is null)
+            return Unauthorized(new { error = "Faol stol sessiyasi topilmadi." });
+
+        var username = _telegramOptions.BotUsername!.Trim().TrimStart('@');
+        return Ok(new TelegramLinkResponse($"https://t.me/{username}?start={token}"));
+    }
+
+    /// <summary>Telegram orqali bir martalik token bilan stol sessiyasini tiklaydi.</summary>
+    [HttpPost("recover-telegram")]
+    [AllowAnonymous]
+    public async Task<IActionResult> RecoverByTelegram(
+        [FromBody] RecoverByTelegramRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(_telegramOptions.BotToken))
+            return NotFound();
+
+        var clientKey = "telegram-recover:" +
+            (HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+        if (!_enterLimiter.TryEnter(clientKey))
+            return StatusCode(StatusCodes.Status429TooManyRequests,
+                new { error = "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring." });
+
+        var result = await _reservationService.RecoverByTelegramTokenAsync(request.Token, ct);
+        if (result is null)
+            return BadRequest(new { error = "Tiklash havolasi noto'g'ri, ishlatilgan yoki muddati o'tgan." });
+
+        _enterLimiter.Reset(clientKey);
+        return Ok(result);
+    }
+
+    private static bool IsValidTelegramUsername(string? username)
+    {
+        if (string.IsNullOrWhiteSpace(username)) return false;
+        var value = username.Trim().TrimStart('@');
+        return Regex.IsMatch(value, "^[A-Za-z0-9_]{5,32}$");
     }
 }
