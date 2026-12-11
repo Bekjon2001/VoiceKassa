@@ -47,8 +47,43 @@ public class OrderControllerTests
             44, OrderStatus.InProgress, null, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData("restaurant-admin")]
+    [InlineData("manager")]
+    [InlineData("cashier")]
+    [InlineData("waiter")]
+    [InlineData("super-admin")]
+    public async Task Ready_RejectsUsersWhoAreNotCooks(string role)
+    {
+        var (controller, repository) = CreateController(role, orderStatus: OrderStatus.InProgress);
+
+        var result = await controller.Ready(44, CancellationToken.None);
+
+        var error = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status403Forbidden, error.StatusCode);
+        Assert.Equal("Buyurtmani faqat oshpaz tayyor deb belgilashi mumkin.",
+            error.Value!.GetType().GetProperty("error")!.GetValue(error.Value));
+        repository.Verify(repo => repo.UpdateOrderStatusAsync(
+            44, OrderStatus.Ready, null, null, It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Ready_AllowsCookToMarkOrderReady()
+    {
+        var (controller, repository) = CreateController(
+            "cook", configureCookAccess: true, orderStatus: OrderStatus.InProgress);
+
+        var result = await controller.Ready(44, CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(result);
+        repository.Verify(repo => repo.UpdateOrderStatusAsync(
+            44, OrderStatus.Ready, null, null, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     private static (OrderController Controller, Mock<IOrderRepository> Repository) CreateController(
-        string role, bool configureCookAccess = false)
+        string role,
+        bool configureCookAccess = false,
+        OrderStatus orderStatus = OrderStatus.Open)
     {
         const long businessId = 7;
         const string staffToken = "cook-session";
@@ -59,10 +94,13 @@ public class OrderControllerTests
                 Id = 44,
                 BusinessId = businessId,
                 TableId = 91,
-                Status = OrderStatus.Open,
+                Status = orderStatus,
             });
         orderRepository.Setup(repo => repo.UpdateOrderStatusAsync(
                 44, OrderStatus.InProgress, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        orderRepository.Setup(repo => repo.UpdateOrderStatusAsync(
+                44, OrderStatus.Ready, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         var businessRepository = new Mock<IBusinessRepository>();

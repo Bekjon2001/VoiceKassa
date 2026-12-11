@@ -135,7 +135,7 @@ public class OrderController : ApiControllerBase
         return order is null ? NotFound(new { error = "Sizning stolingizda ochiq buyurtma yo'q." }) : Ok(order);
     }
 
-    /// <summary>Oshxona buyurtmani oldi: Open -> InProgress (Manager/Cook).</summary>
+    /// <summary>Oshpaz buyurtmani oldi: Open -> InProgress.</summary>
     [HttpPost("{orderId:long}/start")]
     [SuperAdminReadOnly]
     public async Task<IActionResult> Start(long orderId, CancellationToken ct)
@@ -159,6 +159,9 @@ public class OrderController : ApiControllerBase
     {
         var order = await _orderService.GetOrderAsync(orderId, ct);
         if (order is null) return NotFound(new { error = "Buyurtma topilmadi." });
+        if (!IsCookRole)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { error = "Buyurtmani faqat oshpaz tayyor deb belgilashi mumkin." });
 
         var (allowed, authError) = await AuthorizeOrderAccessAsync(order, ct, StaffRole.Cook);
         if (!allowed) return authError!;
