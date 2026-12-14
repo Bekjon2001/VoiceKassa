@@ -107,10 +107,7 @@ public class OrderController : ApiControllerBase
             StaffRole.Cashier, StaffRole.Waiter, StaffRole.Cook);
         if (!access.Success) return Unauthorized(new { error = access.Error ?? "Ruxsat yo'q." });
 
-        var orders = await _orderService.GetOpenOrdersAsync(businessId, ct);
-        if (IsCashierRole || IsWaiterRole)
-            orders = orders.Where(o => o.Status == VoiceKassa.Domain.Enums.OrderStatus.Ready).ToList();
-        return Ok(orders);
+        return Ok(await _orderService.GetOpenOrdersAsync(businessId, ct));
     }
 
     /// <summary>
@@ -182,8 +179,29 @@ public class OrderController : ApiControllerBase
         var order = await _orderService.GetOrderAsync(orderId, ct);
         if (order is null) return NotFound(new { error = "Buyurtma topilmadi." });
 
-        var (allowed, authError) = await AuthorizeOrderAccessAsync(order, ct, StaffRole.Cook);
-        if (!allowed) return authError!;
+        if (IsCookRole)
+        {
+            var (allowed, authError) = await AuthorizeOrderAccessAsync(
+                order, ct, allowTableToken: false, StaffRole.Cook);
+            if (!allowed) return authError!;
+        }
+        else
+        {
+            if (User.Identity?.IsAuthenticated == true)
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    new { error = "Buyurtmani faqat oshpaz yoki buyurtma egasi bekor qilishi mumkin." });
+
+            var (allowed, authError) = await AuthorizeOrderAccessAsync(order, ct);
+            if (!allowed) return authError!;
+
+            if (order.Status is VoiceKassa.Domain.Enums.OrderStatus.InProgress or
+                VoiceKassa.Domain.Enums.OrderStatus.Ready)
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    new { error = "Oshpaz buyurtmani qabul qildi, endi bekor qilib bo‘lmaydi. Ofitsiantga murojaat qiling." });
+            if (order.Status != VoiceKassa.Domain.Enums.OrderStatus.Open)
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    new { error = "Faqat ochiq buyurtmani bekor qilish mumkin." });
+        }
 
         var (success, error, result) = await _orderService.CancelOrderAsync(orderId, request, ct);
         return success ? Ok(result) : BadRequest(new { error });
@@ -199,6 +217,9 @@ public class OrderController : ApiControllerBase
     {
         var order = await _orderService.GetOrderAsync(orderId, ct);
         if (order is null) return NotFound(new { error = "Buyurtma topilmadi." });
+        if (!IsCookRole)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { error = "Taomni buyurtmadan faqat oshpaz o‘chirishi mumkin." });
 
         var (allowed, authError) = await AuthorizeOrderAccessAsync(order, ct, StaffRole.Cook);
         if (!allowed) return authError!;
@@ -238,13 +259,20 @@ public class OrderController : ApiControllerBase
     /// </summary>
     private async Task<(bool Allowed, IActionResult? Error)> AuthorizeOrderAccessAsync(
         OrderResponse order, CancellationToken ct, params StaffRole[] allowedStaffRoles)
+        => await AuthorizeOrderAccessAsync(order, ct, allowTableToken: true, allowedStaffRoles);
+
+    private async Task<(bool Allowed, IActionResult? Error)> AuthorizeOrderAccessAsync(
+        OrderResponse order,
+        CancellationToken ct,
+        bool allowTableToken,
+        params StaffRole[] allowedStaffRoles)
     {
         if (!IsSuperAdminRole && TokenRestaurantId.HasValue && TokenRestaurantId != order.BusinessId)
             return (false, StatusCode(StatusCodes.Status403Forbidden, new { error = "Boshqa restoran buyurtmasiga ruxsat yo'q." }));
         if (IsSuperAdminRole)
             return (true, null);
 
-        var tableToken = Request.Headers["X-Table-Token"].FirstOrDefault();
+        var tableToken = allowTableToken ? Request.Headers["X-Table-Token"].FirstOrDefault() : null;
         if (!string.IsNullOrWhiteSpace(tableToken))
         {
             var reservation = await _reservationService.GetBySessionTokenAsync(tableToken.Trim(), ct);

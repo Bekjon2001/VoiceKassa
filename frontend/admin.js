@@ -486,19 +486,17 @@ function renderKitchenOrders() {
   if (countEl) countEl.textContent = String(kitchenOrders.length);
   if (emptyEl) {
     emptyEl.hidden = kitchenOrders.length > 0;
-    emptyEl.textContent = activeRole === "waiter"
-      ? "Hozircha tayyor buyurtma yo‘q."
-      : "Hozircha ochiq buyurtma yo‘q.";
+    emptyEl.textContent = "Hozircha ochiq buyurtma yo‘q.";
   }
   if (kitchenOrders.length === 0) { listEl.innerHTML = ""; return; }
 
-  const canManageKitchen = ["restaurant-admin", "manager", "cook"].includes(activeRole);
+  const canCookOrders = activeRole === "cook";
   const canTakePayment = ["restaurant-admin", "manager", "cashier"].includes(activeRole);
   listEl.innerHTML = kitchenOrders.map(order => {
     const [label, cls] = kitchenPill(order.status);
     const table = order.tableName || (order.tableId ? `Stol ${order.tableId}` : "—");
     const itemRows = (order.items || []).map(i =>
-      `<tr><td class="cell-name">${esc(i.productNameSpoken)}</td><td class="cell-qty">${i.quantity}</td><td class="cell-sum">${fmtSum(i.unitPrice)} so'm</td><td class="cell-sum">${fmtSum(i.lineTotal)} so'm</td><td class="cell-act">${canManageKitchen ? `<button class="btn btn-ghost btn-sm" type="button" data-kitchen-remove-item="${i.id}" data-kitchen-order="${order.id}" title="Bu taomni buyurtmadan o'chirish">✕</button>` : ""}</td></tr>`
+      `<tr><td class="cell-name">${esc(i.productNameSpoken)}</td><td class="cell-qty">${i.quantity}</td><td class="cell-sum">${fmtSum(i.unitPrice)} so'm</td><td class="cell-sum">${fmtSum(i.lineTotal)} so'm</td><td class="cell-act">${canCookOrders ? `<button class="btn btn-ghost btn-sm" type="button" data-kitchen-remove-item="${i.id}" data-kitchen-order="${order.id}" title="Bu taomni buyurtmadan o'chirish">✕</button>` : ""}</td></tr>`
     ).join("");
     const canStart = activeRole === "cook" && Number(order.status) === 0;
     const canReady = activeRole === "cook" && Number(order.status) === 1;
@@ -516,7 +514,7 @@ function renderKitchenOrders() {
       <span class="item-end">
         ${canStart ? `<button class="btn btn-primary btn-sm" type="button" data-kitchen-start="${order.id}">Qabul qildim</button>` : ""}
         ${canReady ? `<button class="btn btn-primary btn-sm" type="button" data-kitchen-ready="${order.id}">Tayyor</button>` : ""}
-        ${canManageKitchen ? `<button class="btn btn-danger btn-sm" type="button" data-kitchen-cancel="${order.id}">Bekor qilish</button>` : ""}
+        ${canCookOrders ? `<button class="btn btn-danger btn-sm" type="button" data-kitchen-cancel="${order.id}">Bekor qilish</button>` : ""}
         ${canClose ? `<select class="ctl ctl--sm" data-kitchen-payment="${order.id}" aria-label="To‘lov turi">
           <option value="0">Naqd</option><option value="1">Karta</option><option value="2">Onlayn</option>
         </select><button class="btn btn-primary btn-sm" type="button" data-kitchen-close="${order.id}">To‘lovni yopish</button>` : ""}
