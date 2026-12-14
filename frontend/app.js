@@ -997,7 +997,7 @@ async function initTablesPage() {
     try {
       const today = new Date().toISOString().slice(0, 10);
       const res = await fetch(
-        `${API_BASE}/Reservation/available?businessId=${businessId}&date=${encodeURIComponent(today)}&guests=1`,
+        `${API_BASE}/Reservation/GetAvailable/available?businessId=${businessId}&date=${encodeURIComponent(today)}&guests=1`,
         { headers: { "Content-Type": "application/json" } }
       );
       if (!res.ok) throw new Error(await res.text());
@@ -1018,7 +1018,7 @@ async function initTablesPage() {
         btn.onclick = async () => {
           messageEl.textContent = "Stol tanlanmoqda...";
           try {
-            const selRes = await fetch(`${API_BASE}/Reservation/select-table`, {
+            const selRes = await fetch(`${API_BASE}/Reservation/SelectTable/select-table`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
