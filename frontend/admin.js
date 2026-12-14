@@ -816,7 +816,7 @@ async function cleanTable(tableId) {
   const btn = $(`button[data-action="table-clean"][data-table-id="${tableId}"]`);
   if (btn) btn.disabled = true;
   try {
-    await api(`/Business/tables/${encodeURIComponent(tableId)}/status`, {
+    await api(`/Business/UpdateTableStatus/tables/${encodeURIComponent(tableId)}/status`, {
       method: "PUT",
       headers: { "X-Owner-Token": ownerToken },
       body: JSON.stringify({ status: 0 }),
@@ -1195,7 +1195,7 @@ $("table-status-save").addEventListener("click", async () => {
   const saveBtn = $("table-status-save");
   if (saveBtn) saveBtn.disabled = true;
   try {
-    await api(`/Business/tables/${person.id}/status`, {
+    await api(`/Business/UpdateTableStatus/tables/${person.id}/status`, {
       method: "PUT",
       headers: { "X-Owner-Token": ownerToken },
       body: JSON.stringify({ status: newStatus }),
@@ -2256,7 +2256,7 @@ function renderReservations(list) {
       const tableId = button.dataset.tableId;
       button.disabled = true;
       try {
-        await api(`/Business/tables/${encodeURIComponent(tableId)}/status`, {
+        await api(`/Business/UpdateTableStatus/tables/${encodeURIComponent(tableId)}/status`, {
           method: "PUT",
           headers: { "X-Owner-Token": ownerToken },
           body: JSON.stringify({ status: 0 }),

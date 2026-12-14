@@ -299,6 +299,7 @@ public class BusinessController : ApiControllerBase
     }
 
     [HttpPut("tables/{tableId:long}/status")]
+    [HttpPut("~/Business/tables/{tableId:long}/status")]
     [SuperAdminReadOnly]
     public async Task<IActionResult> UpdateTableStatus(long tableId, [FromBody] UpdateTableStatusRequest request, CancellationToken ct)
     {
