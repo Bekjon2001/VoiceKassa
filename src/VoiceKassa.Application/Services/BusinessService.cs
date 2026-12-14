@@ -622,15 +622,15 @@ public class BusinessService
         var table = await _repo.GetTableByIdAsync(tableId, ct);
         if (table is null) return (false, "Bunday stol topilmadi.");
 
-        // Bir xil holatga qayta saqlash — hech narsani tekshirmaymiz.
-        if (table.Status == request.Status) return (true, null);
-
         // Muhim qoida: stolda faol (Open/InProgress/Ready) buyurtma bo'lsa — holatni
         // qo'lda o'zgartirib bo'lmaydi. Avval buyurtma yopilishi (to'lov) yoki
         // bekor qilinishi kerak — shunda OrderRepository stolni o'zi bo'shatadi.
         // Yopilgan/bekor qilingan buyurtma bo'lsa — o'zgartirishga ruxsat.
         if (await _repo.HasOpenOrderForTableAsync(tableId, ct))
             return (false, "Bu stolda faol buyurtma bor (oshxonaga yuborilgan yoki kutilmoqda). Avval buyurtmani yoping yoki bekor qiling — shunda stolni o'zgartira olasiz.");
+
+        // Bir xil holatda ham "Free" so'rovi osilib qolgan kelgan bronlarni yopishi mumkin.
+        if (table.Status == request.Status) return (true, null);
 
         var updated = await _repo.UpdateTableStatusAsync(tableId, request.Status, ct);
         return updated ? (true, null) : (false, "Bunday stol topilmadi.");

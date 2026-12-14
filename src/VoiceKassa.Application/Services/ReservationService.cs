@@ -323,10 +323,7 @@ public class ReservationService
         return (true, null, ToResponse(reservation, table?.Name ?? $"Stol {reservation.TableId}"));
     }
 
-    /// <summary>
-    /// Hisob yopilganda yoki buyurtma bekor qilinganda chaqiriladi: bron
-    /// "Yopilgan" bo'ladi. Sessiya kaliti chekni o'qish uchun saqlanadi.
-    /// </summary>
+    /// <summary>Bronni yopadi va sessiya hamda Telegram bog'lanishini bekor qiladi.</summary>
     public async Task CloseReservationAsync(long reservationId, CancellationToken ct = default)
     {
         var reservation = await _repo.GetByIdAsync(reservationId, ct);
@@ -334,8 +331,23 @@ public class ReservationService
         if (reservation.Status is ReservationStatus.Closed or ReservationStatus.Cancelled) return;
 
         reservation.Status = ReservationStatus.Closed;
+        reservation.SessionToken = null;
         await ClearTelegramBindingAsync(reservation, ct);
         await _repo.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Bugungi kelgan bronlarni, stolda faol buyurtma bo'lmasa, yopadi.</summary>
+    public async Task CloseArrivedReservationsForTableTodayAsync(long tableId, CancellationToken ct = default)
+    {
+        if (await _businessRepo.HasOpenOrderForTableAsync(tableId, ct)) return;
+
+        var todayUzbekistan = (DateTime.UtcNow + LocalClock.UzbekistanOffset).Date;
+        var reservations = await _repo.GetByTableAndDateAsync(tableId, todayUzbekistan, ct);
+        foreach (var reservation in reservations)
+        {
+            if (reservation.Status == ReservationStatus.Arrived)
+                await CloseReservationAsync(reservation.Id, ct);
+        }
     }
 
     /// <summary>Admin ro'yxati: biznes bronlari (ixtiyoriy sana filtri bilan).</summary>

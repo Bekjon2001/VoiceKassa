@@ -12,6 +12,7 @@ namespace VoiceKassa.Api.Controllers;
 public class BusinessController : ApiControllerBase
 {
     private readonly BusinessService _businessService;
+    private readonly ReservationService _reservationService;
     private readonly AuthService _authService;
     private readonly AuthLimiter _authLimiter;
     private readonly SetupKeyOptions _setupKeys;
@@ -19,12 +20,14 @@ public class BusinessController : ApiControllerBase
 
     public BusinessController(
         BusinessService businessService,
+        ReservationService reservationService,
         AuthService authService,
         AuthLimiter authLimiter,
         IOptions<SetupKeyOptions> setupKeys,
         IWebHostEnvironment environment)
     {
         _businessService = businessService;
+        _reservationService = reservationService;
         _authService = authService;
         _authLimiter = authLimiter;
         _setupKeys = setupKeys.Value;
@@ -301,18 +304,24 @@ public class BusinessController : ApiControllerBase
     {
         var table = await _businessService.GetTableByIdAsync(tableId, ct);
         if (table is null) return NotFound(new { error = "Bunday stol topilmadi." });
+        if (!IsRestaurantAdminRole && !IsManagerRole && !IsWaiterRole)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { error = "Stol holatini o'zgartirishga ruxsat yo'q." });
+
         var access = await _businessService.AuthorizeBusinessStaffAsync(
             table.BusinessId,
             Request.Headers["X-Owner-Token"].FirstOrDefault(),
             ct,
             VoiceKassa.Domain.Enums.StaffRole.Waiter);
         if (!access.Success) return Unauthorized(new { error = access.Error });
-        if (IsWaiterRole && (request.Status != VoiceKassa.Domain.Enums.TableStatus.Free ||
-            table.Status != VoiceKassa.Domain.Enums.TableStatus.NeedsCleaning))
-            return StatusCode(StatusCodes.Status403Forbidden,
-                new { error = "Ofitsiant faqat tozalash kerak bo'lgan stolni bo'sh deb belgilashi mumkin." });
+
         var (success, error) = await _businessService.UpdateTableStatusAsync(tableId, request, ct);
-        if (success) return NoContent();
+        if (success)
+        {
+            if (request.Status == VoiceKassa.Domain.Enums.TableStatus.Free)
+                await _reservationService.CloseArrivedReservationsForTableTodayAsync(tableId, ct);
+            return NoContent();
+        }
         // Faol buyurtma borligi sababli bloklangan bo'lsa — 409 (Conflict),
         // stol topilmasa — 404 qaytadi. Frontend ikkalasida ham error matnini ko'rsatadi.
         var statusCode = string.Equals(error, "Bunday stol topilmadi.", StringComparison.Ordinal)

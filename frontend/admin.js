@@ -844,16 +844,8 @@ function selectTable(table) {
   $("table-detail-name").textContent = table.name || "Stol";
   $("table-detail-capacity").textContent = `${table.capacity || 0} kishilik`;
   $("table-status-select").value = String(Number(table.status ?? 0));
-  if (activeRole === "waiter") {
-    [...$("table-status-select").options].forEach(option => {
-      option.hidden = !["0", "3"].includes(option.value);
-    });
-    $("table-status-select").value = table.status === 3 ? "3" : "0";
-    $("table-status-save").hidden = table.status !== 3;
-  } else {
-    [...$("table-status-select").options].forEach(option => { option.hidden = false; });
-    $("table-status-save").hidden = false;
-  }
+  [...$("table-status-select").options].forEach(option => { option.hidden = false; });
+  $("table-status-save").hidden = false;
 
   const [label, cls] = tablePill(table.status);
   $("table-detail-grid").innerHTML = [
@@ -887,13 +879,6 @@ async function updateTableStatusLock(table) {
   noteEl.classList.remove("err");
   if (selectEl) selectEl.disabled = false;
   if (saveBtn) saveBtn.disabled = false;
-
-  if (activeRole === "waiter" && Number(table.status) !== 3) {
-    if (selectEl) selectEl.disabled = true;
-    if (saveBtn) saveBtn.hidden = true;
-    noteEl.textContent = "Bu stol tozalash navbatida emas.";
-    return;
-  }
 
   // Holat hali tanlanmagan bo'lsa ham — profil ochilishi bilan tekshiramiz.
   let hasActive = Number(table.status) === 1;
@@ -1203,7 +1188,7 @@ $("table-status-save").addEventListener("click", async () => {
   const person = findTableById(selectedTableId);
   if (!person || !requireOwner()) return;
   const newStatus = Number($("table-status-select").value);
-  if (newStatus === Number(person.status ?? 0)) {
+  if (newStatus === Number(person.status ?? 0) && newStatus !== 0) {
     flash("Holat o'zgarmadi — saqlash shart emas.");
     return;
   }
@@ -2136,6 +2121,7 @@ function setupReservations() {
   const message = $("reservation-message");
   const listBody = $("reservation-list");
   if (!form) return;
+  form.hidden = activeRole === "waiter";
 
   dateInput.addEventListener("change", async () => {
     const date = dateInput.value;
@@ -2251,10 +2237,40 @@ function renderReservations(list) {
   }
   const statusText = { 0: "Kutilmoqda", 1: "Keldi", 2: "Yopilgan", 3: "Bekor" };
   const statusColor = { 0: "#1e7a55", 1: "#1e7a55", 2: "#b3771f", 3: "#bb3a30" };
+  const canCloseArrived = ["restaurant-admin", "manager", "waiter"].includes(activeRole);
+  const todayUz = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
   list.forEach(r => {
     const tr = document.createElement("tr");
     const st = Number(r.status ?? 0);
-    tr.innerHTML = `<td>${fmtDate(r.bookingDate)}</td><td>${esc(r.tableName)}</td><td>${esc(r.customerName || "—")}</td><td>${esc(r.customerPhone || "—")}</td><td>${r.guestCount ?? "—"}</td><td style="letter-spacing:2px;font-family:monospace">${esc(r.code)}</td><td><span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;color:${statusColor[st] ?? '#667085'}">${statusText[st] ?? st}</span></td>`;
+    const closeButton = canCloseArrived && st === 1 &&
+      String(r.bookingDate).slice(0, 10) === todayUz
+      ? `<button class="btn btn-ghost btn-sm" type="button" data-reservation-close data-table-id="${r.tableId}">Yopish</button>`
+      : "";
+    tr.innerHTML = `<td>${fmtDate(r.bookingDate)}</td><td>${esc(r.tableName)}</td><td>${esc(r.customerName || "—")}</td><td>${esc(r.customerPhone || "—")}</td><td>${r.guestCount ?? "—"}</td><td style="letter-spacing:2px;font-family:monospace">${esc(r.code)}</td><td><span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;color:${statusColor[st] ?? '#667085'}">${statusText[st] ?? st}</span>${closeButton}</td>`;
     body.appendChild(tr);
+  });
+
+  body.querySelectorAll("[data-reservation-close]").forEach(button => {
+    button.addEventListener("click", async () => {
+      if (!confirm("Kelgan bron yopilib, stol bo'shatilsinmi?")) return;
+      const tableId = button.dataset.tableId;
+      button.disabled = true;
+      try {
+        await api(`/Business/tables/${encodeURIComponent(tableId)}/status`, {
+          method: "PUT",
+          headers: { "X-Owner-Token": ownerToken },
+          body: JSON.stringify({ status: 0 }),
+        });
+        await loadTablesFromApi();
+        await loadAvailableAndReservations(
+          Number(activeBusinessId),
+          $("res-date").value,
+          Number($("res-guests").value || 1));
+        flash("Kelgan bron yopildi, stol bo'shatildi.");
+      } catch (error) {
+        flash("Bronni yopib bo'lmadi: " + error.message, true);
+        button.disabled = false;
+      }
+    });
   });
 }

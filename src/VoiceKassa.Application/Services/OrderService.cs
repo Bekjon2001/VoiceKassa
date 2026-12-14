@@ -218,9 +218,11 @@ public class OrderService
             reservation.Status = Domain.Enums.ReservationStatus.Closed;
             await _reservationRepo.SaveChangesAsync(ct);
         }
-        catch
+        catch (Exception ex)
         {
-            // Bronni yopib bo'lmasa — buyurtma yopilishi bekor qilinmaydi.
+            _logger.LogWarning(ex,
+                "Reservation {ReservationId} could not be closed after the order was closed.",
+                reservationId);
         }
     }
 

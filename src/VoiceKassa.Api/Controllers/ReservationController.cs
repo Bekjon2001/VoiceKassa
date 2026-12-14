@@ -9,9 +9,9 @@ using VoiceKassa.Application.Services;
 namespace VoiceKassa.Api.Controllers;
 
 /// <summary>
-/// Bron tizimi. Egasi uchun: yaratish/royxat/bekor qilish/kodni qayta berish
-/// (X-Owner-Token). Mijoz uchun: kod bilan kirish (enter) — ochiq, lekin
-/// urinishlar soni cheklangan. Joyida bron (walkin) — egasi/stol uchun.
+/// Bron tizimi. Ega va menejer bron yaratadi; ega bronni boshqaradi,
+/// ofitsiant ro'yxatni ko'radi va walk-in bron kiritishi mumkin.
+/// Mijoz uchun kod bilan kirish (enter) urinishlari cheklangan.
 /// </summary>
 [Route("[controller]/[action]")]
 [ApiController]
@@ -40,11 +40,14 @@ public class ReservationController : ApiControllerBase
     [SuperAdminReadOnly]
     public async Task<IActionResult> Create([FromBody] CreateReservationRequest request, CancellationToken ct)
     {
+        if (IsWaiterRole)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { error = "Ofitsiant yangi bron yarata olmaydi." });
+
         var access = await _businessService.AuthorizeBusinessStaffAsync(
             request.BusinessId,
             Request.Headers["X-Owner-Token"].FirstOrDefault(),
-            ct,
-            VoiceKassa.Domain.Enums.StaffRole.Waiter);
+            ct);
         if (!access.Success) return Unauthorized(new { error = access.Error ?? "Ruxsat yo'q." });
 
         var (success, error, reservation) = await _reservationService.CreateAsync(request, ct);

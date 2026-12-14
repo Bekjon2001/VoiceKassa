@@ -464,9 +464,12 @@
               <p class="sub">Stolni bron qiling: sana, mehmonlar soni, mijoz ismi va telefoni majburiy. Bo'sh stollar ro'yxatidan tanlanadi.</p>
             </div></div>
             <div class="table-wrap">
+              <div class="field" style="min-width:150px;margin-bottom:12px">
+                <label for="res-date">Bronlar sanasi (yyyy-MM-dd)</label>
+                <input class="ctl" id="res-date" type="date" required />
+              </div>
               <form id="reservation-form" novalidate>
                 <div class="field-row" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-                  <div class="field" style="min-width:150px"><label>Bron sanasi (yyyy-MM-dd)</label><input class="ctl" id="res-date" type="date" required /></div>
                   <div class="field" style="min-width:130px"><label>Mehmonlar soni</label><input class="ctl" id="res-guests" type="number" min="1" value="1" required /></div>
                   <div class="field" style="min-width:200px"><label>Mijoz ismi (majburiy)</label><input class="ctl" id="res-name" placeholder="Ism Familya" required /></div>
                   <div class="field" style="min-width:200px"><label>Telefon raqami (majburiy)</label><input class="ctl" id="res-phone" placeholder="+998 90 123 45 67" required /></div>
@@ -482,7 +485,7 @@
               <div style="margin-top:16px">
                 <h4 style="margin:0 0 8px">Sana bo'yicha bronlar</h4>
                 <table class="data-table">
-                  <thead><tr><th>Sana</th><th>Stol</th><th>Mijoz</th><th>Tel</th><th>Mehmonlar</th><th>Kod</th><th>Holati</th></tr></thead>
+                  <thead><tr><th>Sana</th><th>Stol</th><th>Mijoz</th><th>Tel</th><th>Mehmonlar</th><th>Kod</th><th>Holati / amal</th></tr></thead>
                   <tbody id="reservation-list"></tbody>
                 </table>
               </div>
@@ -525,6 +528,6 @@
   <span class="jarvis-toggle__knob" aria-hidden="true"></span>
   <span class="jarvis-toggle__label"><strong>Jarvis</strong><small>AI buyruqlar</small></span>
 </label>
-<script src="admin.js?v=20261207-2"></script>
+<script src="admin.js?v=20261214-1"></script>
 </body>
 </html>

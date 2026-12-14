@@ -126,10 +126,16 @@ public class ReservationRepository : IReservationRepository
 
     public async Task<bool> IsTableFreeAsync(long tableId, DateTime bookingDate, CancellationToken ct = default)
     {
+        var staleCustomerArrivalCutoffUtc = DateTime.UtcNow.AddMinutes(-30);
         var hasActiveReservation = await _db.Reservations.AnyAsync(r =>
             r.TableId == tableId &&
             r.BookingDate == bookingDate &&
-            (r.Status == ReservationStatus.Waiting || r.Status == ReservationStatus.Arrived), ct);
+            (r.Status == ReservationStatus.Waiting ||
+             (r.Status == ReservationStatus.Arrived &&
+              (r.StartTime != null ||
+               r.CustomerName != null ||
+               r.CustomerPhone != null ||
+               r.CreatedAt > staleCustomerArrivalCutoffUtc))), ct);
         if (hasActiveReservation) return false;
 
         // Ochiq buyurtma ham stolni band qiladi — walk-in'da ham tekshiriladi.
