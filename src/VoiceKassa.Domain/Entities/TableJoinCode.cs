@@ -14,6 +14,9 @@ public class TableJoinCode
     [Column("RESERVATION_ID")]
     public long ReservationId { get; set; }
 
+    [Column("BUSINESS_ID")]
+    public long BusinessId { get; set; }
+
     [Column("CODE")]
     [MaxLength(8)]
     public string Code { get; set; } = string.Empty;

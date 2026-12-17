@@ -88,9 +88,8 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<TableJoinCode>(e =>
         {
-            e.HasIndex(x => x.Code)
-                .IsUnique()
-                .HasDatabaseName("IX_TABLE_JOIN_CODES_CODE");
+            e.HasIndex(x => new { x.BusinessId, x.Code })
+                .HasDatabaseName("IX_TABLE_JOIN_CODES_BUSINESS_ID_CODE");
             e.Property(x => x.UsedCount).HasDefaultValue(0);
             e.HasOne(x => x.Reservation)
                 .WithMany()
