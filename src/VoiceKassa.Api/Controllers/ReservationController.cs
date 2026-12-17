@@ -165,6 +165,18 @@ public class ReservationController : ApiControllerBase
         return BadRequest(new { error });
     }
 
+    /// <summary>Mijozning stol sessiyasini bo'shatadi yoki faqat guest tokenini bekor qiladi.</summary>
+    [HttpPost("release")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Release(CancellationToken ct)
+    {
+        var result = await _reservationService.ReleaseTableSessionAsync(
+            Request.Headers["X-Table-Token"].FirstOrDefault(), ct);
+        if (result.Success) return Ok();
+        if (result.Conflict) return Conflict(new { error = result.Error });
+        return Unauthorized(new { error = result.Error });
+    }
+
     /// <summary>Telegram bot funksiyasi yoqilganligini tekshiradi.</summary>
     [HttpGet("telegram-status")]
     [AllowAnonymous]

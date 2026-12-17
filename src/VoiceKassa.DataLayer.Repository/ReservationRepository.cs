@@ -32,7 +32,7 @@ public class ReservationRepository : IReservationRepository
         var reservation = await GetByOwnerSessionTokenAsync(sessionToken, ct);
         if (reservation is not null) return reservation;
 
-        var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sessionToken)));
+        var tokenHash = HashTableGuestToken(sessionToken);
         return await _db.TableGuests
             .Where(guest => guest.TokenHash == tokenHash && guest.RevokedAt == null)
             .Select(guest => guest.Reservation)
@@ -133,6 +133,19 @@ public class ReservationRepository : IReservationRepository
             .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.UsedAt, usedAtUtc), ct);
     }
 
+    public Task<bool> HasActiveTableGuestsAsync(long reservationId, CancellationToken ct = default) =>
+        _db.TableGuests.AnyAsync(x => x.ReservationId == reservationId && x.RevokedAt == null, ct);
+
+    public async Task<bool> RevokeTableGuestTokenAsync(
+        string sessionToken, DateTime revokedAtUtc, CancellationToken ct = default)
+    {
+        var tokenHash = HashTableGuestToken(sessionToken);
+        var updatedCount = await _db.TableGuests
+            .Where(x => x.TokenHash == tokenHash && x.RevokedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, revokedAtUtc), ct);
+        return updatedCount > 0;
+    }
+
     public async Task RevokeActiveTableGuestsAsync(
         long reservationId, DateTime revokedAtUtc, CancellationToken ct = default)
     {
@@ -140,6 +153,9 @@ public class ReservationRepository : IReservationRepository
             .Where(x => x.ReservationId == reservationId && x.RevokedAt == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, revokedAtUtc), ct);
     }
+
+    private static string HashTableGuestToken(string sessionToken) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sessionToken)));
 
     public Task<bool> HasActiveForTableOnDateAsync(long tableId, DateTime bookingDate, CancellationToken ct = default) =>
         _db.Reservations.AnyAsync(r =>

@@ -358,20 +358,60 @@ async function initMenuPage() {
     }
   }
 
-  // "Stolni almashtirish" linki — sessiyani tozalab, kod oynasiga qaytaradi.
+  // "Stolni almashtirish" linki — avval serverdagi stol sessiyasini bo'shatadi.
   // Link FAQAT buyurtma qutisi butunlay bo'sh bo'lganda ko'rinadi
   // (updateSelectionSummary() boshqaradi).
   const backLink = document.getElementById("menu-back-link");
   if (backLink) {
     const tableParams = new URLSearchParams({ businessId, restaurantName });
     backLink.href = `tables.html?${tableParams.toString()}`;
-    backLink.addEventListener("click", (event) => {
+    backLink.addEventListener("click", async (event) => {
+      event.preventDefault();
       // Savatda taom bor yoki buyurtma yuborilgan — almashtirishga ruxsat yo'q.
       if (orderSent || selectedMenuItems.size > 0) {
-        event.preventDefault();
         return;
       }
-      clearTableSession();
+
+      const status = document.getElementById("order-status");
+      if (status) {
+        status.hidden = true;
+        status.textContent = "";
+      }
+
+      try {
+        const response = await fetch(`${API_BASE}/Reservation/Release/release`, {
+          method: "POST",
+          headers: tableTokenHeaders(),
+        });
+        if (response.status === 409) {
+          let data = {};
+          try { data = await response.json(); } catch { /* use fallback text */ }
+          const message = data.error || "Stolni almashtirib bo'lmadi.";
+          if (status) {
+            status.textContent = message;
+            status.hidden = false;
+          } else {
+            document.getElementById("form-message").textContent = message;
+          }
+          return;
+        }
+        if (!response.ok) {
+          let data = {};
+          try { data = await response.json(); } catch { /* use fallback text */ }
+          throw new Error(data.error || "Stol sessiyasini bo'shatib bo'lmadi.");
+        }
+
+        clearTableSession();
+        window.location.href = backLink.href;
+      } catch (error) {
+        const message = error.message || "Stol sessiyasini bo'shatishda xatolik yuz berdi.";
+        if (status) {
+          status.textContent = message;
+          status.hidden = false;
+        } else {
+          document.getElementById("form-message").textContent = message;
+        }
+      }
     });
   }
 

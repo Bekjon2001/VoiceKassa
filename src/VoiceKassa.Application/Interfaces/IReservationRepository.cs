@@ -24,6 +24,9 @@ public interface IReservationRepository
         string tokenHash, string newSessionToken, DateTime nowUtc, CancellationToken ct = default);
     Task<Reservation?> GetActiveByTelegramChatIdAsync(long chatId, CancellationToken ct = default);
     Task RevokeUnusedTelegramTokensAsync(long reservationId, DateTime usedAtUtc, CancellationToken ct = default);
+    Task<bool> HasActiveTableGuestsAsync(long reservationId, CancellationToken ct = default);
+    Task<bool> RevokeTableGuestTokenAsync(
+        string sessionToken, DateTime revokedAtUtc, CancellationToken ct = default);
     Task RevokeActiveTableGuestsAsync(long reservationId, DateTime revokedAtUtc, CancellationToken ct = default);
 
     /// <summary>Shu stol uchun shu sanada faol (Waiting/Arrived) bron bormi — yaratishdan oldin tekshiriladi.</summary>

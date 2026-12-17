@@ -128,6 +128,42 @@ public class ReservationService
     public Task<Reservation?> GetBySessionTokenAsync(string sessionToken, CancellationToken ct = default) =>
         _repo.GetBySessionTokenAsync(sessionToken, ct);
 
+    public async Task<(bool Success, bool Conflict, string? Error)> ReleaseTableSessionAsync(
+        string? sessionToken, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(sessionToken))
+            return (false, false, "Faol stol sessiyasi topilmadi.");
+
+        var token = sessionToken.Trim();
+        var reservation = await _repo.GetByOwnerSessionTokenAsync(token, ct);
+        if (reservation is null)
+        {
+            var guestRevoked = await _repo.RevokeTableGuestTokenAsync(token, DateTime.UtcNow, ct);
+            return guestRevoked
+                ? (true, false, null)
+                : (false, false, "Faol stol sessiyasi topilmadi.");
+        }
+
+        if (reservation.StartTime is not null ||
+            !string.IsNullOrWhiteSpace(reservation.CustomerName) ||
+            !string.IsNullOrWhiteSpace(reservation.CustomerPhone))
+            return (true, false, null);
+
+        if (await _businessRepo.HasOpenOrderForTableAsync(reservation.TableId, ct))
+            return (false, true, "Buyurtma bor");
+
+        if (await _repo.HasActiveTableGuestsAsync(reservation.Id, ct))
+            return (false, true, "Do'stlaringiz ulangan");
+
+        reservation.Status = ReservationStatus.Cancelled;
+        reservation.SessionToken = null;
+        await ClearTelegramBindingAsync(reservation, ct);
+        await _repo.RevokeActiveTableGuestsAsync(reservation.Id, DateTime.UtcNow, ct);
+        await _repo.SaveChangesAsync(ct);
+
+        return (true, false, null);
+    }
+
     public async Task<string?> CreateTelegramLinkTokenAsync(
         string? sessionToken, CancellationToken ct = default)
     {
