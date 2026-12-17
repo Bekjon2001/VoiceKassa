@@ -12,7 +12,7 @@ namespace VoiceKassa.Api.Tests;
 public class OrderCancellationSessionTests
 {
     [Fact]
-    public async Task ClosingOrder_ClosesReservationAndRevokesGuestSessions()
+    public async Task ClosingOrder_ClosesReservationWithoutRevokingGuestSessions()
     {
         var orderRepository = new Mock<IOrderRepository>();
         var reservationRepository = new Mock<IReservationRepository>();
@@ -31,9 +31,6 @@ public class OrderCancellationSessionTests
             .ReturnsAsync((true, (string?)null, closedOrder));
         reservationRepository.Setup(repo => repo.GetByIdAsync(31, It.IsAny<CancellationToken>()))
             .ReturnsAsync(reservation);
-        reservationRepository.Setup(repo => repo.RevokeActiveTableGuestsAsync(
-                31, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
         reservationRepository.Setup(repo => repo.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var service = new OrderService(
@@ -49,7 +46,7 @@ public class OrderCancellationSessionTests
         Assert.True(success);
         Assert.Equal(ReservationStatus.Closed, reservation.Status);
         reservationRepository.Verify(repo => repo.RevokeActiveTableGuestsAsync(
-            31, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Once);
+            31, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
