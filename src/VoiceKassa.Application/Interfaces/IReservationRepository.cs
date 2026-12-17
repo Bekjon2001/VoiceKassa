@@ -14,6 +14,9 @@ public interface IReservationRepository
     /// <summary>Sessiya kaliti bo'yicha bron topadi (X-Table-Token tekshiruvi uchun).</summary>
     Task<Reservation?> GetBySessionTokenAsync(string sessionToken, CancellationToken ct = default);
 
+    /// <summary>Faqat bron egasining sessiya kaliti bo'yicha bron topadi.</summary>
+    Task<Reservation?> GetByOwnerSessionTokenAsync(string sessionToken, CancellationToken ct = default);
+
     Task<TelegramLinkToken> AddTelegramLinkTokenAsync(TelegramLinkToken token, CancellationToken ct = default);
     Task<Reservation?> LinkTelegramChatAsync(
         string tokenHash, long chatId, DateTime nowUtc, CancellationToken ct = default);
@@ -21,6 +24,7 @@ public interface IReservationRepository
         string tokenHash, string newSessionToken, DateTime nowUtc, CancellationToken ct = default);
     Task<Reservation?> GetActiveByTelegramChatIdAsync(long chatId, CancellationToken ct = default);
     Task RevokeUnusedTelegramTokensAsync(long reservationId, DateTime usedAtUtc, CancellationToken ct = default);
+    Task RevokeActiveTableGuestsAsync(long reservationId, DateTime revokedAtUtc, CancellationToken ct = default);
 
     /// <summary>Shu stol uchun shu sanada faol (Waiting/Arrived) bron bormi — yaratishdan oldin tekshiriladi.</summary>
     Task<bool> HasActiveForTableOnDateAsync(long tableId, DateTime bookingDate, CancellationToken ct = default);

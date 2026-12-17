@@ -21,7 +21,7 @@ public class TelegramSessionRecoveryTests
         };
         TelegramLinkToken? savedToken = null;
         var repository = new Mock<IReservationRepository>();
-        repository.Setup(repo => repo.GetBySessionTokenAsync("table-session", It.IsAny<CancellationToken>()))
+        repository.Setup(repo => repo.GetByOwnerSessionTokenAsync("table-session", It.IsAny<CancellationToken>()))
             .ReturnsAsync(reservation);
         repository.Setup(repo => repo.AddTelegramLinkTokenAsync(
                 It.IsAny<TelegramLinkToken>(), It.IsAny<CancellationToken>()))
@@ -51,6 +51,24 @@ public class TelegramSessionRecoveryTests
         Assert.NotEqual(payload, savedToken.TokenHash);
         Assert.Same(reservation, await service.LinkTelegramChatAsync(payload, 12345));
         Assert.Null(await service.LinkTelegramChatAsync(payload, 12345));
+    }
+
+    [Fact]
+    public async Task LinkToken_GuestSessionCannotLinkReservationOwnerTelegram()
+    {
+        var reservation = new Reservation { Id = 17, Status = ReservationStatus.Arrived };
+        var repository = new Mock<IReservationRepository>();
+        repository.Setup(repo => repo.GetBySessionTokenAsync("guest-session", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(reservation);
+        repository.Setup(repo => repo.GetByOwnerSessionTokenAsync("guest-session", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Reservation?)null);
+        var service = CreateService(repository);
+
+        var token = await service.CreateTelegramLinkTokenAsync("guest-session");
+
+        Assert.Null(token);
+        repository.Verify(repo => repo.AddTelegramLinkTokenAsync(
+            It.IsAny<TelegramLinkToken>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -182,6 +200,9 @@ public class TelegramSessionRecoveryTests
         repository.Setup(repo => repo.RevokeUnusedTelegramTokensAsync(
                 21, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
+        repository.Setup(repo => repo.RevokeActiveTableGuestsAsync(
+                21, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
         repository.Setup(repo => repo.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var service = CreateService(repository);
@@ -191,6 +212,8 @@ public class TelegramSessionRecoveryTests
         Assert.Equal(ReservationStatus.Closed, reservation.Status);
         Assert.Null(reservation.TelegramChatId);
         repository.Verify(repo => repo.RevokeUnusedTelegramTokensAsync(
+            21, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Once);
+        repository.Verify(repo => repo.RevokeActiveTableGuestsAsync(
             21, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -214,6 +237,9 @@ public class TelegramSessionRecoveryTests
         repository.Setup(repo => repo.RevokeUnusedTelegramTokensAsync(
                 22, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
+        repository.Setup(repo => repo.RevokeActiveTableGuestsAsync(
+                22, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
         repository.Setup(repo => repo.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var service = new ReservationService(
@@ -225,6 +251,8 @@ public class TelegramSessionRecoveryTests
         Assert.Equal(ReservationStatus.Cancelled, reservation.Status);
         Assert.Null(reservation.TelegramChatId);
         repository.Verify(repo => repo.RevokeUnusedTelegramTokensAsync(
+            22, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Once);
+        repository.Verify(repo => repo.RevokeActiveTableGuestsAsync(
             22, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 

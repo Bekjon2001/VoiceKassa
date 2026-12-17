@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
+using System.Text;
 using VoiceKassa.Application.Interfaces;
 using VoiceKassa.DataLayer;
 using VoiceKassa.Domain.Entities;
@@ -25,7 +27,20 @@ public class ReservationRepository : IReservationRepository
     public Task<Reservation?> GetByCodeAsync(string code, CancellationToken ct = default) =>
         _db.Reservations.FirstOrDefaultAsync(r => r.Code == code, ct);
 
-    public Task<Reservation?> GetBySessionTokenAsync(string sessionToken, CancellationToken ct = default) =>
+    public async Task<Reservation?> GetBySessionTokenAsync(string sessionToken, CancellationToken ct = default)
+    {
+        var reservation = await GetByOwnerSessionTokenAsync(sessionToken, ct);
+        if (reservation is not null) return reservation;
+
+        var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sessionToken)));
+        return await _db.TableGuests
+            .Where(guest => guest.TokenHash == tokenHash && guest.RevokedAt == null)
+            .Select(guest => guest.Reservation)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public Task<Reservation?> GetByOwnerSessionTokenAsync(
+        string sessionToken, CancellationToken ct = default) =>
         _db.Reservations.FirstOrDefaultAsync(r => r.SessionToken == sessionToken, ct);
 
     public async Task<TelegramLinkToken> AddTelegramLinkTokenAsync(
@@ -116,6 +131,14 @@ public class ReservationRepository : IReservationRepository
         await _db.TelegramLinkTokens
             .Where(x => x.ReservationId == reservationId && x.UsedAt == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.UsedAt, usedAtUtc), ct);
+    }
+
+    public async Task RevokeActiveTableGuestsAsync(
+        long reservationId, DateTime revokedAtUtc, CancellationToken ct = default)
+    {
+        await _db.TableGuests
+            .Where(x => x.ReservationId == reservationId && x.RevokedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, revokedAtUtc), ct);
     }
 
     public Task<bool> HasActiveForTableOnDateAsync(long tableId, DateTime bookingDate, CancellationToken ct = default) =>

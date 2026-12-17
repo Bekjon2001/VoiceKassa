@@ -17,6 +17,8 @@ public class AppDbContext : DbContext
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<TelegramLinkToken> TelegramLinkTokens => Set<TelegramLinkToken>();
+    public DbSet<TableGuest> TableGuests => Set<TableGuest>();
+    public DbSet<TableJoinCode> TableJoinCodes => Set<TableJoinCode>();
     public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
     public DbSet<RestaurantOwner> RestaurantOwners => Set<RestaurantOwner>();
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
@@ -67,6 +69,29 @@ public class AppDbContext : DbContext
                 .HasDatabaseName("IX_TELEGRAM_LINK_TOKENS_TOKEN_HASH");
             e.HasIndex(x => new { x.ReservationId, x.UsedAt })
                 .HasDatabaseName("IX_TELEGRAM_LINK_TOKENS_RESERVATION_ID_USED_AT");
+            e.HasOne(x => x.Reservation)
+                .WithMany()
+                .HasForeignKey(x => x.ReservationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TableGuest>(e =>
+        {
+            e.HasIndex(x => x.TokenHash)
+                .IsUnique()
+                .HasDatabaseName("IX_TABLE_GUESTS_TOKEN_HASH");
+            e.HasOne(x => x.Reservation)
+                .WithMany()
+                .HasForeignKey(x => x.ReservationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TableJoinCode>(e =>
+        {
+            e.HasIndex(x => x.Code)
+                .IsUnique()
+                .HasDatabaseName("IX_TABLE_JOIN_CODES_CODE");
+            e.Property(x => x.UsedCount).HasDefaultValue(0);
             e.HasOne(x => x.Reservation)
                 .WithMany()
                 .HasForeignKey(x => x.ReservationId)

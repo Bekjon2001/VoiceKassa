@@ -132,7 +132,7 @@ public class ReservationService
         string? sessionToken, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(sessionToken)) return null;
-        var reservation = await _repo.GetBySessionTokenAsync(sessionToken.Trim(), ct);
+        var reservation = await _repo.GetByOwnerSessionTokenAsync(sessionToken.Trim(), ct);
         if (reservation is null ||
             reservation.Status is ReservationStatus.Closed or ReservationStatus.Cancelled)
             return null;
@@ -232,7 +232,7 @@ public class ReservationService
         Reservation? currentReservation = null;
         if (!string.IsNullOrWhiteSpace(sessionToken))
         {
-            currentReservation = await _repo.GetBySessionTokenAsync(sessionToken.Trim(), ct);
+            currentReservation = await _repo.GetByOwnerSessionTokenAsync(sessionToken.Trim(), ct);
             if (currentReservation is not null &&
                 currentReservation.Status is not (ReservationStatus.Cancelled or ReservationStatus.Closed) &&
                 currentReservation.Id != reservation.Id &&
@@ -263,6 +263,7 @@ public class ReservationService
             currentReservation.Status = ReservationStatus.Cancelled;
             currentReservation.SessionToken = null;
             await ClearTelegramBindingAsync(currentReservation, ct);
+            await _repo.RevokeActiveTableGuestsAsync(currentReservation.Id, DateTime.UtcNow, ct);
         }
 
         // Har bir "kirish" yangi sessiya ochadi (eski token bekor qilinadi) —
@@ -296,6 +297,7 @@ public class ReservationService
         reservation.Status = ReservationStatus.Cancelled;
         reservation.SessionToken = null;
         await ClearTelegramBindingAsync(reservation, ct);
+        await _repo.RevokeActiveTableGuestsAsync(reservation.Id, DateTime.UtcNow, ct);
         await _repo.SaveChangesAsync(ct);
 
         var table = await _businessRepo.GetTableByIdAsync(reservation.TableId, ct);
@@ -333,6 +335,7 @@ public class ReservationService
         reservation.Status = ReservationStatus.Closed;
         reservation.SessionToken = null;
         await ClearTelegramBindingAsync(reservation, ct);
+        await _repo.RevokeActiveTableGuestsAsync(reservation.Id, DateTime.UtcNow, ct);
         await _repo.SaveChangesAsync(ct);
     }
 
@@ -415,7 +418,7 @@ public class ReservationService
         Reservation? currentReservation = null;
         if (!string.IsNullOrWhiteSpace(sessionToken))
         {
-            currentReservation = await _repo.GetBySessionTokenAsync(sessionToken.Trim(), ct);
+            currentReservation = await _repo.GetByOwnerSessionTokenAsync(sessionToken.Trim(), ct);
             if (currentReservation is not null &&
                 currentReservation.Status is not (ReservationStatus.Cancelled or ReservationStatus.Closed))
             {
@@ -456,6 +459,7 @@ public class ReservationService
             currentReservation.Status = ReservationStatus.Cancelled;
             currentReservation.SessionToken = null;
             await ClearTelegramBindingAsync(currentReservation, ct);
+            await _repo.RevokeActiveTableGuestsAsync(currentReservation.Id, DateTime.UtcNow, ct);
         }
 
         var token = Guid.NewGuid().ToString("N");

@@ -217,6 +217,7 @@ public class OrderService
             if (reservation.Status is Domain.Enums.ReservationStatus.Closed or Domain.Enums.ReservationStatus.Cancelled) return;
             reservation.Status = Domain.Enums.ReservationStatus.Closed;
             await _reservationRepo.SaveChangesAsync(ct);
+            await _reservationRepo.RevokeActiveTableGuestsAsync(reservationId, DateTime.UtcNow, ct);
         }
         catch (Exception ex)
         {

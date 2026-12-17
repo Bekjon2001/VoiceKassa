@@ -76,7 +76,7 @@ public class ReservationTableSessionTests
         };
         reservationRepo.Setup(repo => repo.GetByCodeAsync("123456", It.IsAny<CancellationToken>()))
             .ReturnsAsync(targetReservation);
-        reservationRepo.Setup(repo => repo.GetBySessionTokenAsync("active-session", It.IsAny<CancellationToken>()))
+        reservationRepo.Setup(repo => repo.GetByOwnerSessionTokenAsync("active-session", It.IsAny<CancellationToken>()))
             .ReturnsAsync(currentReservation);
         businessRepo.Setup(repo => repo.HasOpenOrderForTableAsync(91, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
@@ -109,7 +109,7 @@ public class ReservationTableSessionTests
             SessionToken = "active-session",
             Status = ReservationStatus.Arrived,
         };
-        reservationRepo.Setup(repo => repo.GetBySessionTokenAsync("active-session", It.IsAny<CancellationToken>()))
+        reservationRepo.Setup(repo => repo.GetByOwnerSessionTokenAsync("active-session", It.IsAny<CancellationToken>()))
             .ReturnsAsync(currentReservation);
         businessRepo.Setup(repo => repo.GetTableByIdAsync(92, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Table { Id = 92, BusinessId = 7, Name = "Stol 10" });
@@ -146,7 +146,7 @@ public class ReservationTableSessionTests
             SessionToken = "active-session",
             Status = ReservationStatus.Arrived,
         };
-        reservationRepo.Setup(repo => repo.GetBySessionTokenAsync("active-session", It.IsAny<CancellationToken>()))
+        reservationRepo.Setup(repo => repo.GetByOwnerSessionTokenAsync("active-session", It.IsAny<CancellationToken>()))
             .ReturnsAsync(currentReservation);
         businessRepo.Setup(repo => repo.GetTableByIdAsync(91, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Table { Id = 91, BusinessId = 7, Name = "Stol 9" });
@@ -185,8 +185,11 @@ public class ReservationTableSessionTests
         };
         Reservation? addedReservation = null;
 
-        reservationRepo.Setup(repo => repo.GetBySessionTokenAsync("active-session", It.IsAny<CancellationToken>()))
+        reservationRepo.Setup(repo => repo.GetByOwnerSessionTokenAsync("active-session", It.IsAny<CancellationToken>()))
             .ReturnsAsync(currentReservation);
+        reservationRepo.Setup(repo => repo.RevokeActiveTableGuestsAsync(
+                42, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
         reservationRepo.Setup(repo => repo.IsTableFreeAsync(92, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         reservationRepo.Setup(repo => repo.GetByCodeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -215,6 +218,8 @@ public class ReservationTableSessionTests
         Assert.NotNull(result);
         Assert.Equal(ReservationStatus.Cancelled, currentReservation.Status);
         Assert.Null(currentReservation.SessionToken);
+        reservationRepo.Verify(repo => repo.RevokeActiveTableGuestsAsync(
+            42, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Once);
         Assert.NotNull(addedReservation);
         Assert.Equal(92, addedReservation.TableId);
     }
